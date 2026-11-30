@@ -167,6 +167,7 @@ export default function PoomsaeCatalogPage() {
                 mode="technique"
                 targetId={practicing.id}
                 targetName={practicing.name}
+                guideSource={practicing}
                 reference={<TechniqueReference technique={practicing} />}
                 athleteId={isSportsman ? null : athleteId}
                 recordSeconds={8}

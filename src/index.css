@@ -607,3 +607,189 @@ h2 {
     animation-delay: 300ms;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Poomsae setup guide illustrations (SetupGuide.tsx). Only animate inside     */
+/* .sg-anim; without it each part keeps its static (key-pose) transform.      */
+/* -------------------------------------------------------------------------- */
+.sg-anim .sg-pulse {
+  animation: pulse-soft 1.6s ease-in-out infinite;
+}
+.sg-anim [class^="sg-"],
+.sg-anim [class*=" sg-"] {
+  transform-box: view-box;
+}
+@keyframes sg-face-front {
+  0%,
+  25% {
+    transform: rotate(90deg);
+  }
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@keyframes sg-face-side {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    transform: rotate(90deg);
+  }
+}
+.sg-anim .sg-face-front,
+.sg-anim .sg-face-side {
+  transform-origin: 80px 45px;
+  animation: sg-face-front 3s ease-in-out infinite;
+}
+.sg-anim .sg-face-side {
+  animation-name: sg-face-side;
+}
+@keyframes sg-zoom {
+  0%,
+  20% {
+    transform: scale(1.7);
+  }
+  60%,
+  100% {
+    transform: scale(1);
+  }
+}
+.sg-anim .sg-zoom {
+  transform-origin: 80px 60px;
+  animation: sg-zoom 3s ease-in-out infinite;
+}
+@keyframes sg-stance-body {
+  0%,
+  15%,
+  100% {
+    transform: translateY(0);
+  }
+  50%,
+  85% {
+    transform: translateY(6px);
+  }
+}
+@keyframes sg-stance-l {
+  0%,
+  15%,
+  100% {
+    transform: translateY(0) rotate(4deg);
+  }
+  50%,
+  85% {
+    transform: translateY(6px) rotate(22deg);
+  }
+}
+@keyframes sg-stance-r {
+  0%,
+  15%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50%,
+  85% {
+    transform: translateY(6px) rotate(-22deg);
+  }
+}
+.sg-anim .sg-stance-body {
+  animation: sg-stance-body 2.6s ease-in-out infinite;
+}
+.sg-anim .sg-stance-l,
+.sg-anim .sg-stance-r {
+  transform-origin: 80px 60px;
+  animation: sg-stance-l 2.6s ease-in-out infinite;
+}
+.sg-anim .sg-stance-r {
+  animation-name: sg-stance-r;
+}
+@keyframes sg-block {
+  0%,
+  15%,
+  100% {
+    transform: rotate(40deg);
+  }
+  50%,
+  85% {
+    transform: rotate(-110deg);
+  }
+}
+.sg-anim .sg-block {
+  transform-origin: 80px 32px;
+  animation: sg-block 2.4s ease-in-out infinite;
+}
+@keyframes sg-punch {
+  0%,
+  20%,
+  100% {
+    transform: scaleX(0.3);
+  }
+  45%,
+  75% {
+    transform: scaleX(1);
+  }
+}
+.sg-anim .sg-punch {
+  transform-origin: 80px 34px;
+  animation: sg-punch 2s ease-in-out infinite;
+}
+@keyframes sg-kick-thigh {
+  0%,
+  10%,
+  90%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35%,
+  70% {
+    transform: rotate(-80deg);
+  }
+}
+@keyframes sg-kick-shin {
+  0%,
+  10%,
+  90%,
+  100% {
+    transform: rotate(0deg);
+  }
+  35% {
+    transform: rotate(110deg);
+  }
+  52% {
+    transform: rotate(0deg);
+  }
+  70% {
+    transform: rotate(110deg);
+  }
+}
+.sg-anim .sg-kick-thigh {
+  transform-origin: 80px 60px;
+  animation: sg-kick-thigh 2.8s ease-in-out infinite;
+}
+.sg-anim .sg-kick-shin {
+  transform-origin: 80px 84px;
+  animation: sg-kick-shin 2.8s ease-in-out infinite;
+}
+@keyframes sg-steps {
+  0% {
+    transform: translateX(-36px) scaleX(1);
+  }
+  40% {
+    transform: translateX(36px) scaleX(1);
+  }
+  50% {
+    transform: translateX(36px) scaleX(-1);
+  }
+  90% {
+    transform: translateX(-36px) scaleX(-1);
+  }
+  100% {
+    transform: translateX(-36px) scaleX(1);
+  }
+}
+.sg-anim .sg-steps {
+  transform-origin: 80px 60px;
+  animation: sg-steps 4s ease-in-out infinite;
+}

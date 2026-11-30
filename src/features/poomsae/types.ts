@@ -22,7 +22,11 @@ export interface Technique {
   difficulty?: number;
   /** Expected hand shape (C.8); "" = not evaluated. */
   hand_shape?: HandShape | "" | null;
+  /** How the athlete faces the camera (contract §4); missing on old data. */
+  camera_view?: CameraView | null;
 }
+
+export type CameraView = "front" | "side";
 
 export type HandShape = "fist" | "knife" | "fingertips" | "palm" | "unknown";
 
@@ -75,6 +79,8 @@ export interface Poomsae {
   script_reviewed_by_name?: string | null;
   script_reviewed_at?: string | null;
   script_notes?: string | null;
+  /** Always "front" for the full form (contract §4). */
+  camera_view?: CameraView | null;
 }
 
 export interface PoomsaeSegment {
@@ -91,6 +97,8 @@ export interface PoomsaeSegment {
   /** Athlete's best completed score on this segment (name varies by serializer). */
   best_score?: number | null;
   my_best_score?: number | null;
+  /** Derived: "front" unless every technique is "side" (contract §4). */
+  camera_view?: CameraView | null;
 }
 
 export interface PoomsaeDetail extends Poomsae {

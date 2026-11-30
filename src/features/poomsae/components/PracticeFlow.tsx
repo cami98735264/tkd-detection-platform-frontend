@@ -10,6 +10,8 @@ import { useFeedback } from "@/feedback/useFeedback";
 
 import { poomsaeApi } from "../api/poomsaeApi";
 import { FULL_POLLING, useAttemptPolling } from "../hooks/useAttemptPolling";
+import { useSetupGuide } from "../hooks/useSetupGuide";
+import type { GuideSource } from "../lib/setupGuide";
 import { FULL_MAX_VIDEO_BYTES, formatMegabytes, validateVideoFile } from "../lib/sequence";
 import type { AttemptMode } from "../types";
 import AttemptResult from "./AttemptResult";
@@ -27,6 +29,8 @@ interface Props {
   onClose: () => void;
   /** Called after an attempt finished (refresh progress/history). */
   onFinished?: () => void;
+  /** Technique / segment / poomsae being practised (setup guide + camera view). */
+  guideSource?: GuideSource | null;
 }
 
 type Step = "reference" | "record" | "result";
@@ -41,11 +45,13 @@ export default function PracticeFlow({
   recordSeconds = 15,
   onClose,
   onFinished,
+  guideSource,
 }: Props) {
   const { showToast } = useFeedback();
   const [step, setStep] = useState<Step>("reference");
   const [attemptId, setAttemptId] = useState<number | null>(null);
   const isFull = mode === "full";
+  const setupGuide = useSetupGuide(mode, targetId, guideSource);
   const { attempt, done, timedOut } = useAttemptPolling(
     step === "result" ? attemptId : null,
     isFull ? FULL_POLLING : undefined,
@@ -169,6 +175,7 @@ export default function PracticeFlow({
               </Card>
             ) : (
               <RecordingCapture
+                {...setupGuide}
                 title={
                   mode === "full"
                     ? "Grabar forma completa"
