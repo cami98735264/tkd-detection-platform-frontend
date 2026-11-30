@@ -178,11 +178,19 @@ export default function PracticeFlow({
                 }
                 label={targetName}
                 recordSeconds={recordSeconds}
-                allowEarlyStop={isFull}
+                instructions={
+                  isFull
+                    ? "Ejecuta la forma completa una sola vez, sin detenerte, y pulsa «Terminar grabación» al acabar."
+                    : mode === "segment"
+                      ? "Ejecuta el segmento una sola vez, en orden. Mantén la posición final 1–2 s y pulsa «Terminar grabación» (o espera a que acabe el tiempo)."
+                      : "Ejecuta la técnica una sola vez. Mantén la posición final 1–2 s y pulsa «Terminar grabación» (o espera a que acabe el tiempo)."
+                }
                 recordingHint={
                   isFull
                     ? "Ejecuta la forma completa sin detenerte. Pulsa «Terminar grabación» al acabar."
-                    : "Ejecuta los movimientos con calma, de frente o de lado a la cámara, con el cuerpo completo visible."
+                    : mode === "segment"
+                      ? "Una sola vez y en orden. Mantén la posición final 1–2 s y pulsa «Terminar grabación»."
+                      : "Una sola vez. Mantén la posición final 1–2 s y pulsa «Terminar grabación»."
                 }
                 upload={upload}
                 onComplete={(id) => {

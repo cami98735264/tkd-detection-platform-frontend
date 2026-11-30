@@ -202,4 +202,57 @@ describe("RecordingCapture camera selection", () => {
     expect(screen.queryByText(/REC/)).toBeNull();
     vi.useRealTimers();
   });
+
+  it("shows the take instructions before recording and during the countdown", async () => {
+    installMediaDevices([{ deviceId: "only", facing: "user" }]);
+    const text = "Ejecuta el segmento una sola vez, en orden.";
+    render(
+      <RecordingCapture
+        title="Grabar segmento"
+        label="Segmento 1"
+        upload={vi.fn()}
+        instructions={text}
+        onComplete={vi.fn()}
+        onError={vi.fn()}
+      />,
+    );
+    await grantAccess();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Comenzar grabación" }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText(/Prepárate para ejecutar el movimiento/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar grabación" }));
+  });
+
+  it("lets the user end the take early once the minimum length is recorded", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    installMediaDevices([{ deviceId: "only", facing: "user" }]);
+    const upload = vi.fn().mockResolvedValue(7);
+    const onComplete = vi.fn();
+    render(
+      <RecordingCapture
+        title="Grabar técnica"
+        label="Arae makki"
+        upload={upload}
+        recordSeconds={8}
+        onComplete={onComplete}
+        onError={vi.fn()}
+      />,
+    );
+    await grantAccess();
+    fireEvent.click(screen.getByRole("button", { name: "Comenzar grabación" }));
+    act(() => {
+      vi.advanceTimersByTime(3000); // 3-2-1
+    });
+    const stop = await screen.findByRole("button", { name: "Terminar grabación" });
+    expect(stop).toBeDisabled(); // < 2 s recorded
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    await waitFor(() => expect(stop).toBeEnabled());
+    fireEvent.click(stop);
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith(7));
+    vi.useRealTimers();
+  });
 });

@@ -43,12 +43,22 @@ interface RecordingCaptureProps {
   recordSeconds?: number;
   /** Hint shown while recording. */
   recordingHint?: string;
-  /** Show a "Terminar grabación" button so long takes can end early. */
+  /**
+   * Show a "Terminar grabación" button so the take can end before the timer
+   * runs out (default true; enabled after MIN_TAKE_SECS).
+   */
   allowEarlyStop?: boolean;
+  /**
+   * What to perform in this take (e.g. "una sola vez"). Shown before
+   * recording starts and during the countdown.
+   */
+  instructions?: string;
 }
 
 const PRECOUNTDOWN_SECS = 3;
 const DEFAULT_RECORD_SECS = 10;
+/** Shortest take that can be stopped by hand (shorter clips can't be analysed). */
+const MIN_TAKE_SECS = 2;
 /** Keep the landmark fallback payload bounded (~15 fps). */
 const LANDMARK_MIN_INTERVAL_MS = 66;
 
@@ -100,8 +110,9 @@ export default function RecordingCapture({
   label,
   title: idleTitle = "Grabar patada",
   recordSeconds = DEFAULT_RECORD_SECS,
-  recordingHint = "Ejecuta la patada con máxima fuerza y precisión.",
-  allowEarlyStop = false,
+  recordingHint = "Ejecuta la patada con máxima fuerza y precisión. Al terminar, pulsa «Terminar grabación».",
+  allowEarlyStop = true,
+  instructions,
 }: RecordingCaptureProps) {
   const RECORD_SECS = recordSeconds;
   const subject = label ?? kickType ?? "";
@@ -450,6 +461,7 @@ export default function RecordingCapture({
   if (!viewfinderOpen) return card;
 
   const recording = phase === "recording";
+  const canStopNow = recording && RECORD_SECS - secondsLeft >= Math.min(MIN_TAKE_SECS, RECORD_SECS);
   const counting = phase === "countdown";
   const idle = phase === "idle";
 
@@ -564,6 +576,11 @@ export default function RecordingCapture({
           <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm">
             Prepárate para ejecutar {what}
           </span>
+          {instructions && (
+            <span className="mx-6 max-w-md rounded-lg bg-black/55 px-3 py-2 text-center text-sm font-medium">
+              {instructions}
+            </span>
+          )}
         </div>
       )}
 
@@ -577,6 +594,11 @@ export default function RecordingCapture({
 
       {/* Bottom controls */}
       <div className="relative z-10 space-y-4 bg-linear-to-t from-black/85 via-black/55 to-transparent px-4 pt-12 pb-[max(1.25rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:space-y-2 [@media(max-height:500px)]:pt-4">
+        {idle && instructions && (
+          <p className="mx-auto max-w-md rounded-lg bg-black/55 px-3 py-2 text-center text-sm font-medium text-white backdrop-blur-sm">
+            {instructions}
+          </p>
+        )}
         {!counting && (
           <p className="text-center text-sm text-white/90 drop-shadow [@media(max-height:500px)]:hidden">
             {recording
@@ -631,8 +653,9 @@ export default function RecordingCapture({
               <button
                 type="button"
                 onClick={handleEarlyStop}
+                disabled={!canStopNow}
                 aria-label="Terminar grabación"
-                className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white! transition-transform focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none active:scale-95"
+                className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white! transition-[transform,opacity] focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none active:scale-95 disabled:opacity-50"
               >
                 <span className="h-8 w-8 rounded-md bg-error" />
               </button>
@@ -663,12 +686,16 @@ export default function RecordingCapture({
         </div>
 
         {recording && allowEarlyStop && (
-          <p className="text-center text-xs font-medium text-white/80">Terminar grabación</p>
+          <p className="text-center text-xs font-medium text-white/80">
+            {canStopNow ? "Toca para terminar" : "Grabando…"}
+          </p>
         )}
 
         {idle && (
           <p className="text-center text-xs text-white/70 [@media(max-height:500px)]:hidden">
-            Tendrás {PRECOUNTDOWN_SECS} s para colocarte y {RECORD_SECS} s para ejecutar {what}.
+            Tendrás {PRECOUNTDOWN_SECS} s para colocarte y hasta {RECORD_SECS} s para ejecutar{" "}
+            {what}
+            {allowEarlyStop ? "; puedes terminar antes." : "."}
           </p>
         )}
       </div>
