@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { pickMimeType } from "../lib/recordingMime";
 import { createPortal } from "react-dom";
 import { AlertCircle, Camera, Info, Loader2, SwitchCamera, Video, X } from "lucide-react";
 
@@ -88,13 +89,6 @@ const CAMERA_OPTIONS: { value: CameraFacing; label: string }[] = [
   { value: "user", label: "Frontal" },
   { value: "environment", label: "Trasera" },
 ];
-
-function pickMimeType(): string {
-  if (typeof MediaRecorder === "undefined") return "video/webm";
-  const supports = (t: string) =>
-    typeof MediaRecorder.isTypeSupported !== "function" || MediaRecorder.isTypeSupported(t);
-  return supports("video/webm") ? "video/webm" : supports("video/mp4") ? "video/mp4" : "video/webm";
-}
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -331,7 +325,7 @@ export default function RecordingCapture({
 
     recorder.onstop = () => {
       if (discardRef.current) return; // cancelled take
-      void finish(new Blob(chunksRef.current, { type: mimeType }));
+      void finish(new Blob(chunksRef.current, { type: mimeType.split(";")[0] }));
     };
 
     recorder.start();
