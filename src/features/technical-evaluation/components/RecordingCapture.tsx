@@ -1,11 +1,14 @@
 import { useCallback, useRef, useState } from "react";
-import { AlertCircle, Camera, Loader2, Video } from "lucide-react";
+import { AlertCircle, Camera, Loader2, SwitchCamera, Video } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/EmptyState";
 import SkeletonOverlay from "@/features/technical-evaluation/components/SkeletonOverlay";
-import { useCameraAccess } from "@/features/technical-evaluation/hooks/useCameraAccess";
+import {
+  useCameraAccess,
+  type CameraFacing,
+} from "@/features/technical-evaluation/hooks/useCameraAccess";
 import { useRecordingTimer } from "@/features/technical-evaluation/hooks/useRecordingTimer";
 import {
   technicalEvaluationApi,
@@ -98,7 +101,17 @@ export default function RecordingCapture({
     [],
   );
 
-  const { stream, error: camError, hasPermission, requestCamera, stopCamera } = useCameraAccess();
+  const {
+    stream,
+    error: camError,
+    hasPermission,
+    requestCamera,
+    stopCamera,
+    facing,
+    canSwitchCamera,
+    switching,
+    selectCamera,
+  } = useCameraAccess();
 
   const [phase, setPhase] = useState<"idle" | "countdown" | "recording" | "uploading">("idle");
   const [countdown, setCountdown] = useState(PRECOUNTDOWN_SECS);
@@ -221,6 +234,11 @@ export default function RecordingCapture({
     await requestCamera();
   };
 
+  const cameraOptions: { value: CameraFacing; label: string }[] = [
+    { value: "user", label: "Frontal" },
+    { value: "environment", label: "Trasera" },
+  ];
+
   const handleBeginCountdown = () => {
     setPhase("countdown");
     const interval = setInterval(() => {
@@ -283,7 +301,7 @@ export default function RecordingCapture({
           <EmptyState
             icon={Camera}
             title="Acceso a la cámara requerido"
-            description="Para grabar la patada necesitamos permiso para acceder a la cámara de tu dispositivo."
+            description={`Para grabar ${upload ? "el movimiento" : "la patada"} necesitamos permiso para acceder a la cámara de tu dispositivo.`}
             action={
               <Button onClick={handleStart}>
                 <Camera className="h-4 w-4" />
@@ -340,14 +358,30 @@ export default function RecordingCapture({
 
         <div className="overflow-hidden rounded-lg border border-border bg-black">
           <div className="relative aspect-video">
-            <video
-              ref={setVideoNode}
-              autoPlay
-              muted
-              playsInline
-              className="h-full w-full object-cover"
-            />
-            <SkeletonOverlay video={videoEl} enabled={overlayEnabled} onFrame={handleFrame} />
+            {/* Front camera previews mirrored (like a selfie); the recording
+                itself is never flipped. Video + skeleton flip together. */}
+            <div
+              className={`absolute inset-0 ${facing === "user" ? "-scale-x-100" : ""}`}
+              data-testid="camera-preview"
+              data-facing={facing}
+            >
+              <video
+                ref={setVideoNode}
+                autoPlay
+                muted
+                playsInline
+                className="h-full w-full object-cover"
+              />
+              <SkeletonOverlay video={videoEl} enabled={overlayEnabled} onFrame={handleFrame} />
+            </div>
+            {switching && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                <Loader2
+                  className="h-8 w-8 animate-spin text-white"
+                  aria-label="Cambiando cámara"
+                />
+              </div>
+            )}
             {phase === "countdown" && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/30">
                 <span className="font-display text-8xl font-semibold tabular-nums text-white drop-shadow-lg">
@@ -360,6 +394,39 @@ export default function RecordingCapture({
 
         {phase === "idle" && (
           <>
+            {canSwitchCamera && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-text">
+                  <SwitchCamera className="h-4 w-4 text-primary" aria-hidden="true" />
+                  Cámara
+                </span>
+                <div
+                  role="group"
+                  aria-label="Seleccionar cámara"
+                  className="inline-flex rounded-md border border-border bg-surface-2/50 p-0.5"
+                >
+                  {cameraOptions.map((opt) => {
+                    const active = facing === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={active}
+                        disabled={switching}
+                        onClick={() => void selectCamera(opt.value)}
+                        className={`rounded px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-60 ${
+                          active
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-muted hover:text-text"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="rounded-md border border-border bg-surface-2/50 p-3 text-xs text-muted">
               <p className="font-medium text-text">Para un análisis preciso:</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-4">
@@ -371,7 +438,7 @@ export default function RecordingCapture({
                 <li>Buena iluminación y fondo sin obstáculos.</li>
               </ul>
             </div>
-            <Button className="w-full" onClick={handleBeginCountdown}>
+            <Button className="w-full" onClick={handleBeginCountdown} disabled={switching}>
               Comenzar grabación
             </Button>
             <p className="text-center text-xs text-faint">
