@@ -22,7 +22,12 @@ export interface Technique {
   difficulty?: number;
   /** Expected hand shape (C.8); "" = not evaluated. */
   hand_shape?: HandShape | "" | null;
+  /** Camera view the technique is best evaluated from (review-video contract §4). */
+  camera_view?: CameraView | null;
 }
+
+/** "front" = de frente a la cámara, "side" = de lado (perfil). */
+export type CameraView = "front" | "side";
 
 export type HandShape = "fist" | "knife" | "fingertips" | "palm" | "unknown";
 
@@ -75,6 +80,8 @@ export interface Poomsae {
   script_reviewed_by_name?: string | null;
   script_reviewed_at?: string | null;
   script_notes?: string | null;
+  /** Derived, read-only: a full form is always recorded from the front. */
+  camera_view?: CameraView | null;
 }
 
 export interface PoomsaeSegment {
@@ -88,6 +95,8 @@ export interface PoomsaeSegment {
   expected_movements?: number | null;
   /** Numbers of the script movements in this segment (C.4). */
   movement_numbers?: number[] | null;
+  /** Derived, read-only: "side" only when every technique is judged in profile. */
+  camera_view?: CameraView | null;
   /** Athlete's best completed score on this segment (name varies by serializer). */
   best_score?: number | null;
   my_best_score?: number | null;
@@ -198,6 +207,37 @@ export interface PoomsaeAttempt {
   hand?: unknown;
   /** The script wasn't reviewed by the maestro when analysed (C.9). */
   script_provisional?: boolean;
+  /** Opt-in review video ("Guardar video para revisión"). */
+  keep_video?: boolean;
+  /** A kept recording exists and has not expired. */
+  video_available?: boolean;
+  /** ISO datetime when the kept video is purged, or null. */
+  video_expires_at?: string | null;
+  /** Analysis diagnostics (raw; see lib/reviewVideo normalizeAnalysisQuality). */
+  analysis_quality?: unknown;
+  has_recording?: boolean;
+}
+
+export type CameraViewDetected = CameraView | "oblique" | "unknown";
+
+/** Analysis diagnostics written by the backend (contract §3), normalised. */
+export interface AnalysisQuality {
+  version: number | null;
+  source: string | null;
+  decoded_frames: number | null;
+  pose_frames: number | null;
+  /** 0–1. */
+  detection_rate: number | null;
+  avg_landmarks: number | null;
+  fps: number | null;
+  duration_s: number | null;
+  container_fps: number | null;
+  full_body_rate: number | null;
+  view: CameraViewDetected | null;
+  expected_view: CameraView | null;
+  holds: { start_s: number; end_s: number }[];
+  warnings: string[];
+  rejection: { code: string; message: string } | null;
 }
 
 export type ScriptMismatchKind =
@@ -234,6 +274,8 @@ export interface AttemptUpload {
   athlete?: number | null;
   recording?: Blob | null;
   landmarks?: LandmarkFrame[] | null;
+  /** "Guardar video para revisión" (default false). */
+  keep_video?: boolean;
 }
 
 // --- Calibration tools (C.4) -------------------------------------------------

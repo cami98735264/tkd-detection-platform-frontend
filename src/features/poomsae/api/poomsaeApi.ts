@@ -46,6 +46,8 @@ export function attemptFormData(data: AttemptUpload): FormData {
   } else if (data.landmarks && data.landmarks.length > 0) {
     fd.append("landmarks", JSON.stringify(data.landmarks));
   }
+  // Opt-in review video ("Guardar video para revisión"), off by default.
+  fd.append("keep_video", data.keep_video ? "true" : "false");
   return fd;
 }
 
@@ -70,6 +72,9 @@ export const poomsaeApi = {
 
   getAttempt: (id: number) => http.get<PoomsaeAttempt>(`/poomsae/attempts/${id}/`),
 
+  /** DELETE /poomsae/attempts/{id}/video/ — admin or the recorder (204, idempotent). */
+  deleteAttemptVideo: (id: number) => http.delete<void>(`/poomsae/attempts/${id}/video/`),
+
   listAttempts: (
     params: {
       athleteId?: number | null;
@@ -78,6 +83,8 @@ export const poomsaeApi = {
       poomsae?: number | null;
       mode?: AttemptMode | null;
       status?: AttemptStatus | null;
+      /** Only attempts with an available review video. */
+      hasVideo?: boolean | null;
       page?: number;
     } = {},
   ) =>
@@ -89,6 +96,7 @@ export const poomsaeApi = {
         poomsae: params.poomsae,
         mode: params.mode,
         status: params.status,
+        has_video: params.hasVideo == null ? undefined : String(params.hasVideo),
         page: params.page,
       })}`,
     ),

@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), axiosPatch: vi.fn() }));
+const h = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  del: vi.fn(),
+  axiosPatch: vi.fn(),
+}));
 vi.mock("@/lib/http", () => ({
-  http: { get: h.get, post: h.post, patch: h.patch },
+  http: { get: h.get, post: h.post, patch: h.patch, delete: h.del },
   axiosInstance: { patch: h.axiosPatch },
 }));
 
@@ -12,10 +18,32 @@ beforeEach(() => {
   h.get.mockReset().mockResolvedValue({});
   h.post.mockReset().mockResolvedValue({ id: 1, status: "processing" });
   h.patch.mockReset().mockResolvedValue({});
+  h.del.mockReset().mockResolvedValue(undefined);
   h.axiosPatch.mockReset().mockResolvedValue({ data: { id: 3, has_reference_video: true } });
 });
 
 describe("poomsaeApi", () => {
+  it("sends keep_video (default false) in the attempt upload", () => {
+    const blob = new Blob(["v"], { type: "video/webm" });
+    expect(
+      attemptFormData({ mode: "technique", technique: 1, recording: blob }).get("keep_video"),
+    ).toBe("false");
+    expect(
+      attemptFormData({ mode: "technique", technique: 1, recording: blob, keep_video: true }).get(
+        "keep_video",
+      ),
+    ).toBe("true");
+  });
+
+  it("deletes an attempt's review video and filters attempts with video", async () => {
+    await poomsaeApi.deleteAttemptVideo(12);
+    expect(h.del).toHaveBeenCalledWith("/poomsae/attempts/12/video/");
+    await poomsaeApi.listAttempts({ hasVideo: true, page: 2 });
+    expect(h.get).toHaveBeenLastCalledWith("/poomsae/attempts/?has_video=true&page=2");
+    await poomsaeApi.listAttempts({ hasVideo: null });
+    expect(h.get).toHaveBeenLastCalledWith("/poomsae/attempts/");
+  });
+
   it("lists poomsae and techniques (unpaginated)", async () => {
     h.get.mockResolvedValueOnce([{ id: 1 }]);
     expect(await poomsaeApi.list()).toEqual([{ id: 1 }]);
