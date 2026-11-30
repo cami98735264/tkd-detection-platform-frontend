@@ -208,6 +208,8 @@ describe("sequence results", () => {
     expect(leadLabel("left")).toBe("Pie izquierdo adelante");
     expect(FACING_LABEL.away).toBe("de espaldas a la cámara");
     expect(HAND_REASON_LABEL.too_small).toBe("Mano muy pequeña en el video");
+    expect(handShapeLabel("open")).toBe("Mano abierta");
+    expect(HAND_REASON_LABEL.open_subtype).toMatch(/^Mano abierta/);
   });
 
   it("formats clip times and labels the new element scores", () => {

@@ -26,6 +26,7 @@ export const HAND_SHAPE_LABEL: Record<string, string> = {
   knife: "Mano de cuchillo",
   fingertips: "Punta de dedos",
   palm: "Palma",
+  open: "Mano abierta",
 };
 
 /** "fist" → "Puño"; unknown / empty → "No evaluable". */
@@ -184,6 +185,8 @@ export const HAND_REASON_LABEL: Record<string, string> = {
   too_small: "Mano muy pequeña en el video",
   off_wrist: "No se encontró la mano sobre la muñeca",
   not_detected: "No se vio la mano",
+  unclear: "No se distinguió la forma de la mano",
+  open_subtype: "Mano abierta: el tipo (cuchillo, dedos o palma) aún no se evalúa",
 };
 
 export function stepLabel(step: string | null | undefined): string {
