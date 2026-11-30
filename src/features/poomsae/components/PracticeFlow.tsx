@@ -14,6 +14,7 @@ import { FULL_MAX_VIDEO_BYTES, formatMegabytes, validateVideoFile } from "../lib
 import type { AttemptMode } from "../types";
 import AttemptResult from "./AttemptResult";
 import ConsentGate from "./ConsentGate";
+import ReviewVideoToggle from "./ReviewVideoToggle";
 
 interface Props {
   mode: AttemptMode;
@@ -52,6 +53,7 @@ export default function PracticeFlow({
   );
   const [uploadingFile, setUploadingFile] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [keepVideo, setKeepVideo] = useState(false);
   const finishedId = done && attempt ? attempt.id : null;
   const onFinishedRef = useRef(onFinished);
   useEffect(() => {
@@ -71,10 +73,11 @@ export default function PracticeFlow({
         athlete: athleteId,
         recording,
         landmarks: recording ? null : landmarks,
+        keep_video: keepVideo,
       });
       return created.id;
     },
-    [mode, targetId, athleteId],
+    [mode, targetId, athleteId, keepVideo],
   );
 
   const repeat = () => {
@@ -158,6 +161,9 @@ export default function PracticeFlow({
                   </p>
                 </div>
               </div>
+            )}
+            {!uploadingFile && (
+              <ReviewVideoToggle checked={keepVideo} onCheckedChange={setKeepVideo} />
             )}
             {uploadingFile ? (
               <Card>

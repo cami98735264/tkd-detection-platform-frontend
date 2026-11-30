@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CheckCircle2, Hand, RefreshCw, XCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +14,10 @@ import {
   isHandShapeKey,
   normalizeHandCheck,
 } from "../lib/sequence";
+import { isVideoAvailable } from "../lib/reviewVideo";
 import { elementLabel, SEGMENT_PASS_SCORE } from "../lib/video";
 import type { PoomsaeAttempt } from "../types";
+import ReviewVideoNotice from "./ReviewVideoNotice";
 import SequenceResults, { HandShapeLine } from "./SequenceResults";
 
 interface Props {
@@ -25,7 +28,14 @@ interface Props {
 }
 
 /** Score, per-element scores, criteria (passed/failed) and Spanish feedback. */
-export default function AttemptResult({ attempt, onRepeat, repeatLabel, onClose }: Props) {
+export default function AttemptResult({ attempt: initial, onRepeat, repeatLabel, onClose }: Props) {
+  // Local copy refreshed after "Borrar video" (the parent keeps the polled one).
+  const [refreshed, setRefreshed] = useState<PoomsaeAttempt | null>(null);
+  const attempt = refreshed && refreshed.id === initial.id ? refreshed : initial;
+  const videoNotice = isVideoAvailable(attempt) ? (
+    <ReviewVideoNotice attempt={attempt} onDeleted={setRefreshed} />
+  ) : null;
+
   if (attempt.status === "failed") {
     return (
       <Card>
@@ -38,6 +48,7 @@ export default function AttemptResult({ attempt, onRepeat, repeatLabel, onClose 
             {attempt.feedback ||
               "Asegúrate de que el cuerpo completo sea visible, con buena luz, e inténtalo de nuevo."}
           </p>
+          <div className="mx-auto max-w-md text-left">{videoNotice}</div>
           <div className="flex justify-center gap-2">
             {onRepeat && (
               <Button onClick={onRepeat}>
@@ -168,6 +179,8 @@ export default function AttemptResult({ attempt, onRepeat, repeatLabel, onClose 
             </ul>
           </div>
         )}
+
+        {videoNotice}
 
         <p className="flex items-start gap-2 text-xs text-muted">
           <Hand className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
