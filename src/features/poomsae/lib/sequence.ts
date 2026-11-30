@@ -186,6 +186,7 @@ export const HAND_REASON_LABEL: Record<string, string> = {
   off_wrist: "No se encontró la mano sobre la muñeca",
   not_detected: "No se vio la mano",
   unclear: "No se distinguió la forma de la mano",
+  arm_unclear: "No se distinguió qué brazo ejecuta la técnica",
   open_subtype: "Mano abierta: el tipo (cuchillo, dedos o palma) aún no se evalúa",
 };
 
