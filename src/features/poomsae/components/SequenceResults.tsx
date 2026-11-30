@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils";
 
 import {
   formatClipTime,
+  HAND_REASON_LABEL,
   handShapeLabel,
+  leadLabel,
   normalizeMovementResults,
   normalizeSegmentResults,
   normalizeSequenceSummary,
@@ -22,21 +24,41 @@ function asNumber(v: MovementCheck["expected"]): number | null {
   return null;
 }
 
-function CheckBadge({ kind, check }: { kind: "turn" | "step"; check: MovementCheck }) {
+const CHECK_NAMES = {
+  turn: { short: "Giro", long: "Giro" },
+  step: { short: "Paso", long: "Desplazamiento" },
+  lead: { short: "Pie adelante", long: "Pie adelante" },
+} as const;
+
+export function CheckBadge({
+  kind,
+  check,
+}: {
+  kind: keyof typeof CHECK_NAMES;
+  check: MovementCheck;
+}) {
   const describe = (v: MovementCheck["expected"]) => {
     if (v == null || v === "") return "—";
     if (kind === "turn") {
       const n = asNumber(v);
       return n != null ? turnLabel(n) : String(v);
     }
+    if (kind === "lead") return leadLabel(String(v));
     return stepLabel(String(v));
   };
-  const title = `${kind === "turn" ? "Giro" : "Desplazamiento"}: esperado ${describe(
-    check.expected,
-  )}, medido ${describe(check.measured)}`;
+  const names = CHECK_NAMES[kind];
+  if (check.passed == null) {
+    const title = `${names.long}: no se pudo medir con seguridad en este video (no afecta el puntaje)`;
+    return (
+      <Badge variant="outline-muted" title={title} aria-label={title}>
+        {names.short} —
+      </Badge>
+    );
+  }
+  const title = `${names.long}: esperado ${describe(check.expected)}, medido ${describe(check.measured)}`;
   return (
     <Badge variant={check.passed ? "success" : "destructive"} title={title} aria-label={title}>
-      {kind === "turn" ? "Giro" : "Paso"} {check.passed ? "✓" : "✗"}
+      {names.short} {check.passed ? "✓" : "✗"}
     </Badge>
   );
 }
@@ -45,10 +67,12 @@ function CheckBadge({ kind, check }: { kind: "turn" | "step"; check: MovementChe
 export function HandShapeLine({ hand }: { hand: HandCheck }) {
   const expected = hand.expected ? handShapeLabel(hand.expected) : null;
   const detected = hand.evaluable ? handShapeLabel(hand.detected) : "No evaluable";
+  const reason = !hand.evaluable && hand.reason ? HAND_REASON_LABEL[hand.reason] : null;
   return (
     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
       <span>
         Mano{expected ? `: esperado ${expected}` : ""} · detectado {detected}
+        {reason ? ` (${reason})` : ""}
       </span>
       {hand.evaluable && hand.passed != null ? (
         <Badge variant={hand.passed ? "success" : "destructive"}>
@@ -157,6 +181,7 @@ export default function SequenceResults({
                     </span>
                     {m.turn && <CheckBadge kind="turn" check={m.turn} />}
                     {m.step && <CheckBadge kind="step" check={m.step} />}
+                    {m.lead && <CheckBadge kind="lead" check={m.lead} />}
                   </div>
                   <span className="block text-xs text-muted">
                     {m.matched ? `En ${formatClipTime(m.time_s)}` : "No se detectó"}

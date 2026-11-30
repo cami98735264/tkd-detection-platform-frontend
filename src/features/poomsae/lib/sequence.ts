@@ -46,6 +46,7 @@ export function normalizeHandCheck(v: unknown): HandCheck | null {
     confidence,
     evaluable,
     passed: evaluable && typeof v.passed === "boolean" ? v.passed : null,
+    reason: evaluable ? null : s(v.reason),
   };
 }
 
@@ -163,6 +164,28 @@ export const STEP_LABEL: Record<string, string> = {
   side: "Lateral",
 };
 
+/** Camera-relative facing measured on a hold (backend `facing`). */
+export const FACING_LABEL: Record<string, string> = {
+  camera: "de frente a la cámara",
+  away: "de espaldas a la cámara",
+  left: "hacia la izquierda de la imagen",
+  right: "hacia la derecha de la imagen",
+};
+
+export const SIDE_LABEL: Record<string, string> = { left: "izquierdo", right: "derecho" };
+
+/** Front foot ("left" / "right") → "Pie izquierdo adelante". */
+export function leadLabel(side: string | null | undefined): string {
+  if (!side) return "—";
+  return SIDE_LABEL[side] ? `Pie ${SIDE_LABEL[side]} adelante` : side;
+}
+
+export const HAND_REASON_LABEL: Record<string, string> = {
+  too_small: "Mano muy pequeña en el video",
+  off_wrist: "No se encontró la mano sobre la muñeca",
+  not_detected: "No se vio la mano",
+};
+
 export function stepLabel(step: string | null | undefined): string {
   if (!step) return "—";
   return STEP_LABEL[step] ?? step;
@@ -174,7 +197,11 @@ export const TURN_OPTIONS = [-180, -90, -45, 0, 45, 90, 180, 270, -270];
 function check(v: unknown): MovementCheck | null {
   if (!isObj(v)) return null;
   const pick = (x: unknown) => (typeof x === "number" || typeof x === "string" ? x : null);
-  return { expected: pick(v.expected), measured: pick(v.measured), passed: v.passed === true };
+  return {
+    expected: pick(v.expected),
+    measured: pick(v.measured),
+    passed: typeof v.passed === "boolean" ? v.passed : null,
+  };
 }
 
 /** `movement_results` of a sequence attempt; [] for legacy attempts. */
@@ -191,6 +218,8 @@ export function normalizeMovementResults(data: unknown): MovementResult[] {
         score: num(r.score),
         turn: check(r.turn),
         step: check(r.step),
+        lead: check(r.lead),
+        facing: typeof r.facing === "string" && r.facing ? r.facing : null,
         hand: normalizeHandCheck(r.hand),
         issues: Array.isArray(r.issues) ? r.issues.map(str).filter(Boolean) : [],
       };
@@ -211,6 +240,7 @@ export function normalizeSequenceSummary(data: unknown): SequenceSummary | null 
       : [],
     extra: num(data.extra) ?? 0,
     order_ok: data.order_ok === true,
+    trailing: data.trailing === true,
   };
 }
 

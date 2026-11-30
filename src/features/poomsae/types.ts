@@ -38,6 +38,8 @@ export interface HandCheck {
   confidence: number | null;
   evaluable: boolean;
   passed: boolean | null;
+  /** Why it wasn't evaluable: not_detected | off_wrist | too_small (null when evaluable / legacy). */
+  reason: string | null;
 }
 
 export interface PoomsaeProgress {
@@ -135,7 +137,8 @@ export interface PoomsaeMovement {
 export interface MovementCheck {
   expected: number | string | null;
   measured: number | string | null;
-  passed: boolean;
+  /** null = couldn't be measured reliably (never counts as a fail). */
+  passed: boolean | null;
 }
 
 /** Per expected movement result of a sequence analysis (C.2). */
@@ -147,6 +150,10 @@ export interface MovementResult {
   score: number | null;
   turn: MovementCheck | null;
   step: MovementCheck | null;
+  /** Front foot of ap kubi / ap seogi ("left" | "right"). */
+  lead: MovementCheck | null;
+  /** Camera-relative facing of the hold: camera | away | left | right (null = not measurable). */
+  facing: string | null;
   hand: HandCheck | null;
   issues: string[];
 }
@@ -158,6 +165,8 @@ export interface SequenceSummary {
   missing: number[];
   extra: number;
   order_ok: boolean;
+  /** Another position was held after the last movement ("una sola vez"). */
+  trailing: boolean;
 }
 
 export interface SegmentResult {

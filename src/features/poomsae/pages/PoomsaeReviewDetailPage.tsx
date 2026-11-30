@@ -35,7 +35,8 @@ import {
   normalizeAnalysisQuality,
   normalizeCriteria,
 } from "../lib/reviewVideo";
-import { formatClipTime, normalizeMovementResults } from "../lib/sequence";
+import { CheckBadge, HandShapeLine } from "../components/SequenceResults";
+import { FACING_LABEL, formatClipTime, normalizeMovementResults } from "../lib/sequence";
 import type { AnalysisQuality, CriterionResult, PoomsaeAttempt } from "../types";
 
 function Passed({ ok }: { ok: boolean }) {
@@ -298,6 +299,17 @@ export default function PoomsaeReviewDetailPage() {
                             {m.name}
                             {!m.matched && <Badge variant="warning">No reconocido</Badge>}
                           </p>
+                          {(m.turn || m.step || m.lead || m.facing) && (
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                              {m.turn && <CheckBadge kind="turn" check={m.turn} />}
+                              {m.step && <CheckBadge kind="step" check={m.step} />}
+                              {m.lead && <CheckBadge kind="lead" check={m.lead} />}
+                              {m.facing && (
+                                <span>Orientación: {FACING_LABEL[m.facing] ?? m.facing}</span>
+                              )}
+                            </div>
+                          )}
+                          {m.hand && <HandShapeLine hand={m.hand} />}
                           {m.issues.length > 0 && (
                             <ul className="list-disc pl-5 text-xs text-muted">
                               {m.issues.map((issue) => (

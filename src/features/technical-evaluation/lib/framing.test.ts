@@ -181,3 +181,37 @@ describe("stableFraming", () => {
     expect(stableFraming([ok, cut])?.body).toBe("cut");
   });
 });
+
+describe("back to the camera", () => {
+  const BACK = {
+    nose: { x: 0.5, y: 0.15 },
+    // facing away: the body's left shoulder/hip appear on the image LEFT
+    leftShoulder: { x: 0.42, y: 0.25 },
+    rightShoulder: { x: 0.58, y: 0.25 },
+    leftHip: { x: 0.45, y: 0.5 },
+    rightHip: { x: 0.55, y: 0.5 },
+    leftAnkle: { x: 0.45, y: 0.9 },
+    rightAnkle: { x: 0.55, y: 0.9 },
+  };
+
+  it("asks to face the camera when the athlete shows their back", () => {
+    expect(detectOrientation(pose(BACK))).toBe("back");
+    const r = evaluateFraming(pose(BACK), "front");
+    expect(r).toMatchObject({ body: "ok", orientation: "back", orientationOk: false, ok: false });
+    expect(r.orientationMessage).toBe("Estás de espaldas: ponte de frente a la cámara");
+  });
+
+  it("still accepts the front view and asks side views to turn", () => {
+    expect(detectOrientation(pose(FRONT))).toBe("front");
+    expect(evaluateFraming(pose(BACK), "side").orientationMessage).toBe(FRAMING_MESSAGES.turnSide);
+  });
+
+  it("does not call a slightly twisted profile a back view", () => {
+    const twisted = {
+      ...SIDE,
+      leftShoulder: { x: 0.47, y: 0.25 },
+      rightShoulder: { x: 0.53, y: 0.25 },
+    };
+    expect(detectOrientation(pose(twisted))).not.toBe("back");
+  });
+});

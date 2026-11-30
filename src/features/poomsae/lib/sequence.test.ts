@@ -13,6 +13,9 @@ import {
   movementPatch,
   movementsForSegment,
   normalizeMovementResults,
+  leadLabel,
+  FACING_LABEL,
+  HAND_REASON_LABEL,
   normalizeMovements,
   normalizeSegmentResults,
   normalizeSequenceSummary,
@@ -162,7 +165,11 @@ describe("sequence results", () => {
       missing: [4],
       extra: 0,
       order_ok: true,
+      trailing: false,
     });
+    expect(
+      normalizeSequenceSummary({ expected_movements: 2, extra: 1, trailing: true })?.trailing,
+    ).toBe(true);
     expect(
       normalizeSegmentResults([
         { segment: 3, segment_name: "Inicio", score: 75, matched: 5, expected: 6 },
@@ -172,6 +179,35 @@ describe("sequence results", () => {
       { segment: 3, segment_name: "Inicio", score: 75, matched: 5, expected: 6 },
       { segment: 4, segment_name: "Final", score: null, matched: null, expected: null },
     ]);
+  });
+
+  it("keeps unmeasurable checks as null (never a fail) and reads lead foot and facing", () => {
+    const [m] = normalizeMovementResults([
+      {
+        number: 6,
+        name: "Ap kubi · Momtong baro jireugi (derecha)",
+        matched: true,
+        turn: { expected: 0, measured: null, passed: null },
+        step: { expected: "in_place", measured: "in_place", passed: true },
+        lead: { expected: "left", measured: "right", passed: false },
+        facing: "left",
+        hand: {
+          expected: "fist",
+          detected: null,
+          confidence: 0,
+          evaluable: false,
+          passed: null,
+          reason: "too_small",
+        },
+      },
+    ]);
+    expect(m.turn).toEqual({ expected: 0, measured: null, passed: null });
+    expect(m.lead).toEqual({ expected: "left", measured: "right", passed: false });
+    expect(m.facing).toBe("left");
+    expect(m.hand?.reason).toBe("too_small");
+    expect(leadLabel("left")).toBe("Pie izquierdo adelante");
+    expect(FACING_LABEL.away).toBe("de espaldas a la cámara");
+    expect(HAND_REASON_LABEL.too_small).toBe("Mano muy pequeña en el video");
   });
 
   it("formats clip times and labels the new element scores", () => {

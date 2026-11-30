@@ -185,6 +185,45 @@ describe("AttemptResult", () => {
     expect(screen.getByText("4/6 mov.")).toBeInTheDocument();
   });
 
+  it("shows unmeasurable checks as neutral, the front-foot check and why a hand wasn't evaluated", () => {
+    render(
+      <AttemptResult
+        attempt={{
+          ...attempt,
+          movement_results: [
+            {
+              number: 6,
+              name: "Ap kubi · Momtong baro jireugi (derecha)",
+              matched: true,
+              time_s: 4.6,
+              score: 90,
+              turn: { expected: 0, measured: null, passed: null },
+              step: { expected: "in_place", measured: "in_place", passed: true },
+              lead: { expected: "left", measured: "right", passed: false },
+              hand: {
+                expected: "fist",
+                detected: null,
+                confidence: 0,
+                evaluable: false,
+                passed: null,
+                reason: "too_small",
+              },
+              issues: [],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByLabelText(/Giro: no se pudo medir/)).toHaveTextContent("Giro —");
+    expect(screen.getByLabelText(/Desplazamiento: esperado/)).toHaveTextContent("Paso ✓");
+    expect(
+      screen.getByLabelText(
+        "Pie adelante: esperado Pie izquierdo adelante, medido Pie derecho adelante",
+      ),
+    ).toHaveTextContent("Pie adelante ✗");
+    expect(screen.getByText(/Mano muy pequeña en el video/)).toBeInTheDocument();
+  });
+
   it("explains a failed analysis", () => {
     render(<AttemptResult attempt={{ ...attempt, status: "failed", feedback: "" }} />);
     expect(screen.getByText("No se pudo analizar el intento")).toBeInTheDocument();

@@ -12,7 +12,8 @@ export interface FramingLandmark {
 }
 
 export type BodyStatus = "ok" | "no_person" | "cut" | "off_center";
-export type DetectedOrientation = FramingView | "unknown";
+/** "back" = facing away from the camera (a "front" view of the athlete's back). */
+export type DetectedOrientation = FramingView | "back" | "unknown";
 
 export interface FramingResult {
   body: BodyStatus;
@@ -45,6 +46,14 @@ export const CENTER_MIN = 0.25;
 /** shoulder width / torso height at or above → front; at or below SIDE_RATIO → side. */
 export const FRONT_RATIO = 0.5;
 export const SIDE_RATIO = 0.3;
+/**
+ * Signed width (left minus right shoulder/hip x, over the torso) at or below
+ * this → the athlete has their back to the camera. MediaPipe labels the
+ * body's own left/right: facing the camera the left shoulder appears on the
+ * image right (positive). Detection runs on the raw, unmirrored video frame.
+ * Same rule as the backend's facing check (apps/poomsae/sequence.py).
+ */
+export const BACK_RATIO = -0.3;
 
 export const FRAMING_MESSAGES = {
   ok: "Cuerpo completo visible ✓",
@@ -55,6 +64,7 @@ export const FRAMING_MESSAGES = {
   side: "De lado ✓",
   turnSide: "Gírate de lado",
   turnFront: "Ponte de frente a la cámara",
+  turnAround: "Estás de espaldas: ponte de frente a la cámara",
 } as const;
 
 function visible(lm: FramingLandmark | undefined): lm is FramingLandmark {
@@ -90,6 +100,8 @@ export function detectOrientation(
   const torso = Math.hypot(shoulderMid.x - hipMid.x, shoulderMid.y - hipMid.y);
   if (torso < 1e-3) return "unknown";
   const ratio = dx / torso;
+  const signed = (((ls.x - rs.x + (lh.x - rh.x)) / 2) * aspect) / torso;
+  if (signed <= BACK_RATIO) return "back";
   if (ratio >= FRONT_RATIO) return "front";
   if (ratio <= SIDE_RATIO) return "side";
   const dz = Math.abs(ls.z - rs.z) * aspect;
@@ -144,13 +156,19 @@ export function evaluateFraming(
   const lms = landmarks ?? [];
   const body = lms.length ? bodyStatus(lms, expected) : "no_person";
   const orientation = body === "no_person" ? "unknown" : detectOrientation(lms, aspect);
+  // With the back to the camera the hands and turns can't be judged; for side
+  // views it is just another non-profile position.
   const orientationOk = orientation === "unknown" ? null : orientation === expected;
   let orientationMessage: string | null = null;
   if (orientationOk === true) {
     orientationMessage = expected === "side" ? FRAMING_MESSAGES.side : FRAMING_MESSAGES.front;
   } else if (orientationOk === false) {
     orientationMessage =
-      expected === "side" ? FRAMING_MESSAGES.turnSide : FRAMING_MESSAGES.turnFront;
+      expected === "side"
+        ? FRAMING_MESSAGES.turnSide
+        : orientation === "back"
+          ? FRAMING_MESSAGES.turnAround
+          : FRAMING_MESSAGES.turnFront;
   }
   return {
     body,
