@@ -94,3 +94,15 @@ Seed mapping:
 - `front`: every other technique (parallel stances, blocks, hand attacks, displacements).
 
 Spanish labels: front = "De frente a la cámara", side = "De lado (perfil) a la cámara".
+
+## 5. Implementation notes (backend)
+
+- Cleanup after analysis: `apps.poomsae.tasks.analyze_poomsae_attempt_task`
+  calls `apps.poomsae.retention.discard_unkept_video` in a `finally` (also when
+  the analysis raises). Landmark-only attempts never keep a video (`keep_video`
+  is forced to false without a recording).
+- Retention: `apps.poomsae.retention.purge_expired_videos()` (shared by the task
+  and `python manage.py purge_poomsae_videos`) returns `{"expired", "unkept"}`.
+  Scheduled daily by `CELERY_BEAT_SCHEDULE`; docker-compose runs the worker with
+  the embedded beat (`celery -A config worker -B -s /tmp/celerybeat-schedule`).
+- Errors of the video endpoint use the standard JSON error envelope.
