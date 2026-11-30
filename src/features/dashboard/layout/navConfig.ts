@@ -23,6 +23,7 @@ import {
   Trophy,
   User,
   Users,
+  Video,
   type LucideIcon,
 } from "lucide-react";
 
@@ -122,6 +123,11 @@ export const navConfig: Record<RoleName, NavGroup[]> = {
           to: "/dashboard/poomsae-admin/calibracion",
           label: "Calibración de técnicas",
           icon: SlidersHorizontal,
+        },
+        {
+          to: "/dashboard/poomsae-admin/revision",
+          label: "Revisión de videos",
+          icon: Video,
         },
       ],
     },

@@ -66,6 +66,12 @@ const PoomsaeCatalogPage = lazyPage(() => import("@/features/poomsae/pages/Pooms
 const PoomsaeDetailPage = lazyPage(() => import("@/features/poomsae/pages/PoomsaeDetailPage"));
 // Poomsae admin: reference videos, movement scripts, calibration (Addendum C.7).
 const PoomsaeAdminPage = lazyPage(() => import("@/features/poomsae/pages/PoomsaeAdminPage"));
+const PoomsaeReviewListPage = lazyPage(
+  () => import("@/features/poomsae/pages/PoomsaeReviewListPage"),
+);
+const PoomsaeReviewDetailPage = lazyPage(
+  () => import("@/features/poomsae/pages/PoomsaeReviewDetailPage"),
+);
 const TechniqueCalibrationPage = lazyPage(
   () => import("@/features/poomsae/pages/TechniqueCalibrationPage"),
 );
@@ -200,6 +206,12 @@ export const dashboardRoutes: DashboardRoute[] = [
   {
     path: "poomsae-admin/calibracion",
     element: <TechniqueCalibrationPage />,
+    guard: ADMIN,
+  },
+  { path: "poomsae-admin/revision", element: <PoomsaeReviewListPage />, guard: ADMIN },
+  {
+    path: "poomsae-admin/revision/:attemptId",
+    element: <PoomsaeReviewDetailPage />,
     guard: ADMIN,
   },
   // Club profile + legal representative signature (Addendum B.7).
