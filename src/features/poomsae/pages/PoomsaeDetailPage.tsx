@@ -166,6 +166,7 @@ export default function PoomsaeDetailPage() {
                 mode="full"
                 targetId={detail.id}
                 targetName={detail.name}
+                guideSource={detail}
                 athleteId={isSportsman ? null : athleteId}
                 recordSeconds={FULL_RECORD_SECONDS}
                 reference={
@@ -189,6 +190,7 @@ export default function PoomsaeDetailPage() {
                 mode="segment"
                 targetId={practicing.id}
                 targetName={practicing.name}
+                guideSource={practicing}
                 athleteId={isSportsman ? null : athleteId}
                 recordSeconds={Math.min(
                   30,

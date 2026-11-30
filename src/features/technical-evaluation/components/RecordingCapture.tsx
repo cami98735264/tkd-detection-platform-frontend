@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Camera, Info, Loader2, SwitchCamera, Video, X } from "lucide-react";
 
@@ -11,6 +11,13 @@ import {
   type CameraFacing,
 } from "@/features/technical-evaluation/hooks/useCameraAccess";
 import { useRecordingTimer } from "@/features/technical-evaluation/hooks/useRecordingTimer";
+import {
+  evaluateFraming,
+  framingKey,
+  stableFraming,
+  type FramingResult,
+  type FramingView,
+} from "@/features/technical-evaluation/lib/framing";
 import {
   technicalEvaluationApi,
   type KickType,
@@ -53,6 +60,16 @@ interface RecordingCaptureProps {
    * recording starts and during the countdown.
    */
   instructions?: string;
+  /**
+   * Live framing check (Poomsae): while idle and counting down, the pose
+   * overlay checks the whole body is in frame and facing the camera this way.
+   * Advisory only; omitted = no badge (kick module).
+   */
+  framingTarget?: { view: FramingView };
+  /** Extra content at the top of the pre-recording card (e.g. a setup guide). */
+  prelude?: ReactNode;
+  /** When set, the camera and shutter stay disabled and this reason is shown. */
+  shutterLockedReason?: string | null;
 }
 
 const PRECOUNTDOWN_SECS = 3;
@@ -61,6 +78,11 @@ const DEFAULT_RECORD_SECS = 10;
 const MIN_TAKE_SECS = 2;
 /** Keep the landmark fallback payload bounded (~15 fps). */
 const LANDMARK_MIN_INTERVAL_MS = 66;
+/** Framing badge: re-evaluate at most this often, over a short window. */
+const FRAMING_UPDATE_MS = 300;
+const FRAMING_WINDOW = 6;
+/** No pose for this long → "no te vemos". */
+const FRAMING_STALE_MS = 1200;
 
 const CAMERA_OPTIONS: { value: CameraFacing; label: string }[] = [
   { value: "user", label: "Frontal" },
@@ -113,6 +135,9 @@ export default function RecordingCapture({
   recordingHint = "Ejecuta la patada con máxima fuerza y precisión. Al terminar, pulsa «Terminar grabación».",
   allowEarlyStop = true,
   instructions,
+  framingTarget,
+  prelude,
+  shutterLockedReason = null,
 }: RecordingCaptureProps) {
   const RECORD_SECS = recordSeconds;
   const subject = label ?? kickType ?? "";
@@ -125,9 +150,39 @@ export default function RecordingCapture({
   const startedAtRef = useRef(0);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const shutterRef = useRef<HTMLButtonElement | null>(null);
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const framingTargetRef = useRef(framingTarget);
+  const framingActiveRef = useRef(false);
+  const framingHistoryRef = useRef<FramingResult[]>([]);
+  const lastPoseAtRef = useRef(0);
+  const lastFramingUpdateRef = useRef(0);
+  const [framing, setFraming] = useState<FramingResult | null>(null);
+
+  const updateFraming = useCallback((next: FramingResult | null) => {
+    setFraming((prev) => (prev && next && framingKey(prev) === framingKey(next) ? prev : next));
+  }, []);
+
+  const checkFraming = useCallback(
+    (landmarks: { x: number; y: number; z: number; visibility?: number }[]) => {
+      const target = framingTargetRef.current;
+      if (!target || !framingActiveRef.current) return;
+      const now = performance.now();
+      lastPoseAtRef.current = now;
+      const v = videoElRef.current;
+      const aspect = v && v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 1;
+      const history = framingHistoryRef.current;
+      history.push(evaluateFraming(landmarks, target.view, aspect));
+      if (history.length > FRAMING_WINDOW) history.shift();
+      if (now - lastFramingUpdateRef.current < FRAMING_UPDATE_MS) return;
+      lastFramingUpdateRef.current = now;
+      updateFraming(stableFraming(history));
+    },
+    [updateFraming],
+  );
 
   const handleFrame = useCallback(
     (landmarks: { x: number; y: number; z: number; visibility?: number }[], ts: number) => {
+      checkFraming(landmarks);
       if (!capturingRef.current) return;
       const t = Math.round(ts - startedAtRef.current);
       const last = framesRef.current[framesRef.current.length - 1];
@@ -137,7 +192,7 @@ export default function RecordingCapture({
         landmarks: landmarks.map((l) => ({ x: l.x, y: l.y, z: l.z, visibility: l.visibility })),
       });
     },
-    [],
+    [checkFraming],
   );
 
   const {
@@ -174,6 +229,7 @@ export default function RecordingCapture({
       if (node && stream) {
         node.srcObject = stream;
       }
+      videoElRef.current = node;
       setVideoEl(node);
     },
     [stream],
@@ -284,6 +340,11 @@ export default function RecordingCapture({
   }, [stream, upload, startTimer, onError, finish]);
 
   const handleOpenCamera = async () => {
+    if (shutterLockedReason) return;
+    framingHistoryRef.current = [];
+    lastPoseAtRef.current = 0;
+    lastFramingUpdateRef.current = 0;
+    setFraming(null);
     // Must run inside the click (user gesture) for the Fullscreen API.
     enterBrowserFullscreen();
     await requestCamera();
@@ -332,6 +393,29 @@ export default function RecordingCapture({
     resetTimer();
     stopRecording();
   };
+
+  // Framing check runs while the viewfinder is idle or counting down.
+  const framingActive =
+    !!framingTarget && viewfinderOpen && (phase === "idle" || phase === "countdown");
+  useEffect(() => {
+    framingTargetRef.current = framingTarget;
+    framingActiveRef.current = framingActive;
+  }, [framingTarget, framingActive]);
+
+  // The overlay only reports frames with a pose: no frames for a while means
+  // nobody is in the picture.
+  useEffect(() => {
+    if (!framingActive || !framingTarget) return;
+    const view = framingTarget.view;
+    const id = setInterval(() => {
+      const last = lastPoseAtRef.current;
+      if (last > 0 && performance.now() - last > FRAMING_STALE_MS) {
+        framingHistoryRef.current = [];
+        updateFraming(evaluateFraming([], view));
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, [framingActive, framingTarget, updateFraming]);
 
   // While the viewfinder is open: lock page scroll, focus the shutter and let
   // Escape close (idle) or cancel the take.
@@ -399,7 +483,13 @@ export default function RecordingCapture({
 
   const tips = (
     <ul className="list-disc space-y-0.5 pl-4">
-      <li>Coloca la cámara de costado al deportista, a la altura de la cadera.</li>
+      <li>
+        {framingTarget?.view === "front"
+          ? "Ponte de frente a la cámara; teléfono a la altura de la cadera."
+          : framingTarget?.view === "side"
+            ? "Ponte de lado (de perfil) a la cámara; teléfono a la altura de la cadera."
+            : "Coloca la cámara de costado al deportista, a la altura de la cadera."}
+      </li>
       <li>Distancia de ~3 m, con el cuerpo completo (cabeza a pies) visible.</li>
       <li>Buena iluminación y fondo sin obstáculos.</li>
     </ul>
@@ -419,6 +509,7 @@ export default function RecordingCapture({
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        {prelude}
         {camError && !viewfinderOpen && (
           <div className="flex items-start gap-2 rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -443,10 +534,15 @@ export default function RecordingCapture({
           }
           action={
             viewfinderOpen ? undefined : (
-              <Button onClick={handleOpenCamera}>
-                <Camera className="h-4 w-4" />
-                {hasPermission ? "Abrir cámara" : "Solicitar acceso a cámara"}
-              </Button>
+              <div className="flex flex-col items-center gap-2">
+                <Button onClick={handleOpenCamera} disabled={!!shutterLockedReason}>
+                  <Camera className="h-4 w-4" />
+                  {hasPermission ? "Abrir cámara" : "Solicitar acceso a cámara"}
+                </Button>
+                {shutterLockedReason && (
+                  <p className="max-w-xs text-xs text-muted">{shutterLockedReason}</p>
+                )}
+              </div>
             )
           }
         />
@@ -564,6 +660,36 @@ export default function RecordingCapture({
         </div>
       )}
 
+      {framingActive && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Encuadre"
+          className="relative z-10 mx-4 mt-2 flex flex-wrap justify-center gap-2"
+        >
+          {framing && (
+            <>
+              <span
+                className={`rounded-full px-3 py-1 text-sm font-semibold shadow ${
+                  framing.body === "ok" ? "bg-success text-white" : "bg-warning text-black"
+                }`}
+              >
+                {framing.bodyMessage}
+              </span>
+              {framing.orientationMessage && (
+                <span
+                  className={`rounded-full px-3 py-1 text-sm font-semibold shadow ${
+                    framing.orientationOk ? "bg-success text-white" : "bg-warning text-black"
+                  }`}
+                >
+                  {framing.orientationMessage}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {/* Countdown */}
       {counting && (
         <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-3 bg-black/35">
@@ -603,7 +729,11 @@ export default function RecordingCapture({
           <p className="text-center text-sm text-white/90 drop-shadow [@media(max-height:500px)]:hidden">
             {recording
               ? recordingHint
-              : "De costado, a ~3 m y con el cuerpo completo dentro de la imagen."}
+              : framingTarget?.view === "front"
+                ? "De frente, a ~3 m y con el cuerpo completo dentro de la imagen."
+                : framingTarget?.view === "side"
+                  ? "De lado (perfil), a ~3 m y con el cuerpo completo dentro de la imagen."
+                  : "De costado, a ~3 m y con el cuerpo completo dentro de la imagen."}
           </p>
         )}
 
@@ -643,7 +773,7 @@ export default function RecordingCapture({
                 ref={shutterRef}
                 type="button"
                 onClick={handleBeginCountdown}
-                disabled={switching}
+                disabled={switching || !!shutterLockedReason}
                 aria-label="Comenzar grabación"
                 className="group flex h-20 w-20 items-center justify-center rounded-full border-4 border-white! transition-transform focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none active:scale-95 disabled:opacity-50"
               >
