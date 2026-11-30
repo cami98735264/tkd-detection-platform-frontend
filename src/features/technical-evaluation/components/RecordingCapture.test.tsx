@@ -148,4 +148,58 @@ describe("RecordingCapture camera selection", () => {
       "true",
     );
   });
+
+  it("opens a full-screen viewfinder and closes it back to the card", async () => {
+    installMediaDevices([
+      { deviceId: "front", facing: "user" },
+      { deviceId: "back", facing: "environment" },
+    ]);
+    renderCapture();
+    await grantAccess();
+
+    const dialog = screen.getByRole("dialog", { name: /cámara/i });
+    expect(dialog.parentElement).toBe(document.body); // portal, outside the page layout
+    expect(dialog.className).toContain("fixed");
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(screen.getByRole("button", { name: "Cambiar a cámara trasera" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar cámara" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.body.style.overflow).toBe("");
+    expect(screen.getByRole("button", { name: "Abrir cámara" })).toBeInTheDocument();
+  });
+
+  it("flip button toggles cameras and the countdown can be cancelled", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    installMediaDevices([
+      { deviceId: "front", facing: "user" },
+      { deviceId: "back", facing: "environment" },
+    ]);
+    renderCapture();
+    await grantAccess();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cambiar a cámara trasera" }));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("camera-preview")).toHaveAttribute("data-facing", "environment"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Comenzar grabación" }));
+    expect(screen.getByText("3")).toBeInTheDocument();
+    // Camera switching is locked while counting down.
+    expect(screen.queryByRole("group", { name: /seleccionar cámara/i })).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByText("2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar grabación" }));
+    expect(screen.getByRole("button", { name: "Comenzar grabación" })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.queryByText(/REC/)).toBeNull();
+    vi.useRealTimers();
+  });
 });

@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
-import { AlertCircle, Camera, Loader2, SwitchCamera, Video } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AlertCircle, Camera, Info, Loader2, SwitchCamera, Video, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,6 +52,11 @@ const DEFAULT_RECORD_SECS = 10;
 /** Keep the landmark fallback payload bounded (~15 fps). */
 const LANDMARK_MIN_INTERVAL_MS = 66;
 
+const CAMERA_OPTIONS: { value: CameraFacing; label: string }[] = [
+  { value: "user", label: "Frontal" },
+  { value: "environment", label: "Trasera" },
+];
+
 function pickMimeType(): string {
   if (typeof MediaRecorder === "undefined") return "video/webm";
   const supports = (t: string) =>
@@ -67,6 +73,24 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** Best effort: hide the browser chrome on phones (no-op where unsupported, e.g. iOS). */
+function enterBrowserFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || typeof el.requestFullscreen !== "function") return;
+  el.requestFullscreen({ navigationUI: "hide" }).catch(() => undefined);
+}
+
+function exitBrowserFullscreen() {
+  if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+    document.exitFullscreen().catch(() => undefined);
+  }
+}
+
+function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, totalSeconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 export default function RecordingCapture({
   kickType,
   athleteId,
@@ -81,11 +105,15 @@ export default function RecordingCapture({
 }: RecordingCaptureProps) {
   const RECORD_SECS = recordSeconds;
   const subject = label ?? kickType ?? "";
+  const what = upload ? "el movimiento" : "la patada";
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const framesRef = useRef<CapturedRecording["landmarks"]>([]);
   const capturingRef = useRef(false);
+  const discardRef = useRef(false);
   const startedAtRef = useRef(0);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const shutterRef = useRef<HTMLButtonElement | null>(null);
 
   const handleFrame = useCallback(
     (landmarks: { x: number; y: number; z: number; visibility?: number }[], ts: number) => {
@@ -115,6 +143,7 @@ export default function RecordingCapture({
 
   const [phase, setPhase] = useState<"idle" | "countdown" | "recording" | "uploading">("idle");
   const [countdown, setCountdown] = useState(PRECOUNTDOWN_SECS);
+  const [showTips, setShowTips] = useState(false);
 
   const {
     secondsLeft,
@@ -143,6 +172,15 @@ export default function RecordingCapture({
   // GPU/WASM resources the moment recording wraps up.
   const overlayEnabled = !!stream;
 
+  // The full-screen viewfinder is open while the camera streams and nothing is
+  // being uploaded.
+  const viewfinderOpen = !!stream && phase !== "uploading";
+
+  const clearCountdown = useCallback(() => {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    countdownRef.current = null;
+  }, []);
+
   // Upload what was captured (custom uploader or the kick endpoint).
   const finish = useCallback(
     async (blob: Blob | null) => {
@@ -165,14 +203,14 @@ export default function RecordingCapture({
         onError(message);
         setPhase("idle");
         setCountdown(PRECOUNTDOWN_SECS);
-        requestCamera();
       }
     },
-    [upload, kickType, athleteId, onComplete, onError, requestCamera],
+    [upload, kickType, athleteId, onComplete, onError],
   );
 
   const stopRecording = useCallback(() => {
     capturingRef.current = false;
+    discardRef.current = false;
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state !== "inactive") {
       recorder.stop(); // onstop uploads
@@ -189,6 +227,7 @@ export default function RecordingCapture({
     framesRef.current = [];
     startedAtRef.current = performance.now();
     capturingRef.current = true;
+    discardRef.current = false;
     mediaRecorderRef.current = null;
 
     if (typeof MediaRecorder === "undefined") {
@@ -196,6 +235,8 @@ export default function RecordingCapture({
       // the pose frames collected by the overlay.
       if (!upload) {
         capturingRef.current = false;
+        setPhase("idle");
+        setCountdown(PRECOUNTDOWN_SECS);
         onError("Tu navegador no permite grabar video.");
         return;
       }
@@ -222,6 +263,7 @@ export default function RecordingCapture({
     };
 
     recorder.onstop = () => {
+      if (discardRef.current) return; // cancelled take
       void finish(new Blob(chunksRef.current, { type: mimeType }));
     };
 
@@ -230,28 +272,94 @@ export default function RecordingCapture({
     startTimer();
   }, [stream, upload, startTimer, onError, finish]);
 
-  const handleStart = async () => {
+  const handleOpenCamera = async () => {
+    // Must run inside the click (user gesture) for the Fullscreen API.
+    enterBrowserFullscreen();
     await requestCamera();
   };
 
-  const cameraOptions: { value: CameraFacing; label: string }[] = [
-    { value: "user", label: "Frontal" },
-    { value: "environment", label: "Trasera" },
-  ];
-
   const handleBeginCountdown = () => {
+    clearCountdown();
+    setShowTips(false);
+    setCountdown(PRECOUNTDOWN_SECS);
     setPhase("countdown");
-    const interval = setInterval(() => {
-      setCountdown((c) => {
-        if (c <= 1) {
-          clearInterval(interval);
-          startRecording();
-          return 0;
-        }
-        return c - 1;
-      });
+    let left = PRECOUNTDOWN_SECS;
+    countdownRef.current = setInterval(() => {
+      left -= 1;
+      setCountdown(left);
+      if (left <= 0) {
+        clearCountdown();
+        startRecording();
+      }
     }, 1000);
   };
+
+  /** Abort the countdown / current take and go back to the live viewfinder. */
+  const handleCancelTake = useCallback(() => {
+    clearCountdown();
+    resetTimer();
+    capturingRef.current = false;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      discardRef.current = true;
+      recorder.stop();
+    }
+    mediaRecorderRef.current = null;
+    chunksRef.current = [];
+    framesRef.current = [];
+    setCountdown(PRECOUNTDOWN_SECS);
+    setPhase("idle");
+  }, [clearCountdown, resetTimer]);
+
+  const handleCloseCamera = useCallback(() => {
+    handleCancelTake();
+    stopCamera();
+    exitBrowserFullscreen();
+  }, [handleCancelTake, stopCamera]);
+
+  const handleEarlyStop = () => {
+    resetTimer();
+    stopRecording();
+  };
+
+  // While the viewfinder is open: lock page scroll, focus the shutter and let
+  // Escape close (idle) or cancel the take.
+  useEffect(() => {
+    if (!viewfinderOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [viewfinderOpen]);
+
+  useEffect(() => {
+    if (viewfinderOpen && phase === "idle") shutterRef.current?.focus();
+  }, [viewfinderOpen, phase]);
+
+  useEffect(() => {
+    if (!viewfinderOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (phase === "idle") handleCloseCamera();
+      else handleCancelTake();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewfinderOpen, phase, handleCloseCamera, handleCancelTake]);
+
+  // Leave browser full screen once the viewfinder closes (upload, unmount).
+  useEffect(() => {
+    if (!viewfinderOpen) exitBrowserFullscreen();
+  }, [viewfinderOpen]);
+
+  useEffect(
+    () => () => {
+      clearCountdown();
+      exitBrowserFullscreen();
+    },
+    [clearCountdown],
+  );
 
   // Phase: uploading — separate card, no video stage.
   if (phase === "uploading") {
@@ -278,227 +386,299 @@ export default function RecordingCapture({
     );
   }
 
-  // Phase: idle without permission — request access first.
-  if (phase === "idle" && !hasPermission) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
-            <Video className="h-5 w-5 text-primary" />
-            {idleTitle}
-          </CardTitle>
-          <p className="text-sm text-muted">
-            Técnica seleccionada: <span className="font-medium text-text">{subject}</span>
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {camError && (
-            <div className="flex items-start gap-2 rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{camError}</span>
-            </div>
-          )}
-          <EmptyState
-            icon={Camera}
-            title="Acceso a la cámara requerido"
-            description={`Para grabar ${upload ? "el movimiento" : "la patada"} necesitamos permiso para acceder a la cámara de tu dispositivo.`}
-            action={
-              <Button onClick={handleStart}>
-                <Camera className="h-4 w-4" />
-                Solicitar acceso a cámara
-              </Button>
-            }
-          />
-        </CardContent>
-      </Card>
-    );
-  }
+  const tips = (
+    <ul className="list-disc space-y-0.5 pl-4">
+      <li>Coloca la cámara de costado al deportista, a la altura de la cadera.</li>
+      <li>Distancia de ~3 m, con el cuerpo completo (cabeza a pies) visible.</li>
+      <li>Buena iluminación y fondo sin obstáculos.</li>
+    </ul>
+  );
 
-  // Phases idle (with permission) / countdown / recording all share the same
-  // Card structure. The <video> + <SkeletonOverlay> stay mounted across phase
-  // transitions so the pose landmarker isn't torn down and re-initialized
-  // (which would briefly drop the skeleton during recording).
-  const title =
-    phase === "countdown" ? (
-      <>Prepárate</>
-    ) : phase === "recording" ? (
-      <>
-        <span
-          className="inline-flex h-2 w-2 animate-pulse-soft rounded-full bg-error"
-          aria-hidden="true"
-        />
-        Grabando · {subject}
-      </>
-    ) : (
-      <>
-        <Video className="h-5 w-5 text-primary" />
-        {idleTitle}
-      </>
-    );
-
-  return (
+  // In-page card: entry point to the camera (and what stays behind the
+  // full-screen viewfinder).
+  const card = (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
-          {title}
+          <Video className="h-5 w-5 text-primary" />
+          {idleTitle}
         </CardTitle>
-        {phase === "idle" && (
-          <p className="text-sm text-muted">
-            Técnica seleccionada: <span className="font-medium text-text">{subject}</span>
-          </p>
-        )}
+        <p className="text-sm text-muted">
+          Técnica seleccionada: <span className="font-medium text-text">{subject}</span>
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {camError && (
+        {camError && !viewfinderOpen && (
           <div className="flex items-start gap-2 rounded-md border border-error/30 bg-error/10 p-3 text-sm text-error">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{camError}</span>
           </div>
         )}
+        <EmptyState
+          icon={Camera}
+          title={
+            viewfinderOpen
+              ? "Cámara abierta"
+              : hasPermission
+                ? "Cámara lista"
+                : "Acceso a la cámara requerido"
+          }
+          description={
+            viewfinderOpen
+              ? "La cámara está abierta en pantalla completa."
+              : hasPermission
+                ? `Abre la cámara en pantalla completa para grabar ${what}.`
+                : `Para grabar ${what} necesitamos permiso para acceder a la cámara de tu dispositivo. Se abrirá en pantalla completa.`
+          }
+          action={
+            viewfinderOpen ? undefined : (
+              <Button onClick={handleOpenCamera}>
+                <Camera className="h-4 w-4" />
+                {hasPermission ? "Abrir cámara" : "Solicitar acceso a cámara"}
+              </Button>
+            )
+          }
+        />
+        <div className="rounded-md border border-border bg-surface-2/50 p-3 text-xs text-muted">
+          <p className="mb-1 font-medium text-text">Para un análisis preciso:</p>
+          {tips}
+        </div>
+      </CardContent>
+    </Card>
+  );
 
-        <div className="overflow-hidden rounded-lg border border-border bg-black">
-          <div className="relative aspect-video">
-            {/* Front camera previews mirrored (like a selfie); the recording
-                itself is never flipped. Video + skeleton flip together. */}
-            <div
-              className={`absolute inset-0 ${facing === "user" ? "-scale-x-100" : ""}`}
-              data-testid="camera-preview"
-              data-facing={facing}
-            >
-              <video
-                ref={setVideoNode}
-                autoPlay
-                muted
-                playsInline
-                className="h-full w-full object-cover"
+  if (!viewfinderOpen) return card;
+
+  const recording = phase === "recording";
+  const counting = phase === "countdown";
+  const idle = phase === "idle";
+
+  const viewfinder = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Cámara · ${idleTitle}`}
+      className="fixed inset-0 z-[100] flex h-dvh w-screen flex-col overflow-hidden bg-black text-white select-none"
+    >
+      {/* Live feed. Front camera previews mirrored (like a selfie); the
+          recording itself is never flipped. Video + skeleton flip together. */}
+      <div
+        className={`absolute inset-0 ${facing === "user" ? "-scale-x-100" : ""}`}
+        data-testid="camera-preview"
+        data-facing={facing}
+      >
+        <video
+          ref={setVideoNode}
+          autoPlay
+          muted
+          playsInline
+          className="h-full w-full object-cover"
+        />
+        <SkeletonOverlay video={videoEl} enabled={overlayEnabled} onFrame={handleFrame} />
+      </div>
+
+      {recording && (
+        <div
+          className="absolute inset-x-0 top-0 z-20 h-1 bg-white/20"
+          role="progressbar"
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Progreso de grabación"
+        >
+          <div
+            className="h-full bg-error transition-all duration-1000 ease-linear"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      )}
+
+      {/* Top bar */}
+      <div className="relative z-10 flex items-center gap-3 bg-linear-to-b from-black/75 to-transparent px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-10 [@media(max-height:500px)]:pb-4">
+        <button
+          type="button"
+          onClick={idle ? handleCloseCamera : handleCancelTake}
+          aria-label={idle ? "Cerrar cámara" : "Cancelar grabación"}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/45 backdrop-blur-sm transition-colors hover:bg-black/65 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <div className="min-w-0 flex-1 text-center">
+          {recording ? (
+            <span className="inline-flex items-center gap-2 rounded-full bg-error px-3 py-1 font-display text-sm font-semibold tabular-nums">
+              <span
+                className="h-2 w-2 animate-pulse-soft rounded-full bg-white"
+                aria-hidden="true"
               />
-              <SkeletonOverlay video={videoEl} enabled={overlayEnabled} onFrame={handleFrame} />
+              REC {formatClock(RECORD_SECS - secondsLeft)} / {formatClock(RECORD_SECS)}
+            </span>
+          ) : (
+            <>
+              <p className="truncate font-display text-base leading-tight font-semibold">
+                {idleTitle}
+              </p>
+              <p className="truncate text-xs text-white/75">{subject}</p>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowTips((v) => !v)}
+          aria-label="Consejos de encuadre"
+          aria-expanded={showTips}
+          disabled={!idle}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full backdrop-blur-sm transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none disabled:invisible ${
+            showTips ? "bg-white text-black" : "bg-black/45 hover:bg-black/65"
+          }`}
+        >
+          <Info className="h-5 w-5" />
+        </button>
+      </div>
+
+      {idle && showTips && (
+        <div className="relative z-10 mx-4 rounded-xl bg-black/70 p-4 text-sm text-white/90 backdrop-blur-md">
+          <p className="mb-1 font-medium text-white">Para un análisis preciso:</p>
+          {tips}
+        </div>
+      )}
+
+      {camError && (
+        <div
+          role="alert"
+          className="relative z-10 mx-4 mt-2 flex items-start gap-2 rounded-xl bg-error/90 p-3 text-sm"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{camError}</span>
+        </div>
+      )}
+
+      {/* Countdown */}
+      {counting && (
+        <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-3 bg-black/35">
+          <span
+            className="font-display text-[9rem] leading-none font-semibold tabular-nums drop-shadow-lg"
+            aria-live="assertive"
+          >
+            {countdown}
+          </span>
+          <span className="rounded-full bg-black/50 px-4 py-1.5 text-sm">
+            Prepárate para ejecutar {what}
+          </span>
+        </div>
+      )}
+
+      {switching && (
+        <div className="absolute inset-0 z-[5] flex items-center justify-center bg-black/50">
+          <Loader2 className="h-10 w-10 animate-spin" aria-label="Cambiando cámara" />
+        </div>
+      )}
+
+      <div className="flex-1" />
+
+      {/* Bottom controls */}
+      <div className="relative z-10 space-y-4 bg-linear-to-t from-black/85 via-black/55 to-transparent px-4 pt-12 pb-[max(1.25rem,env(safe-area-inset-bottom))] [@media(max-height:500px)]:space-y-2 [@media(max-height:500px)]:pt-4">
+        {!counting && (
+          <p className="text-center text-sm text-white/90 drop-shadow [@media(max-height:500px)]:hidden">
+            {recording
+              ? recordingHint
+              : "De costado, a ~3 m y con el cuerpo completo dentro de la imagen."}
+          </p>
+        )}
+
+        {idle && canSwitchCamera && (
+          <div className="flex justify-center">
+            <div
+              role="group"
+              aria-label="Seleccionar cámara"
+              className="inline-flex rounded-full bg-black/45 p-1 backdrop-blur-sm"
+            >
+              {CAMERA_OPTIONS.map((opt) => {
+                const active = facing === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={switching}
+                    onClick={() => void selectCamera(opt.value)}
+                    className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors disabled:opacity-60 ${
+                      active ? "bg-highlight text-highlight-foreground" : "text-white/80"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
-            {switching && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                <Loader2
-                  className="h-8 w-8 animate-spin text-white"
-                  aria-label="Cambiando cámara"
+          </div>
+        )}
+
+        <div className="grid grid-cols-3 items-center">
+          <div />
+          <div className="flex justify-center">
+            {idle ? (
+              <button
+                ref={shutterRef}
+                type="button"
+                onClick={handleBeginCountdown}
+                disabled={switching}
+                aria-label="Comenzar grabación"
+                className="group flex h-20 w-20 items-center justify-center rounded-full border-4 border-white! transition-transform focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none active:scale-95 disabled:opacity-50"
+              >
+                <span className="h-[3.75rem] w-[3.75rem] rounded-full bg-error transition-transform group-hover:scale-95" />
+              </button>
+            ) : recording && allowEarlyStop ? (
+              <button
+                type="button"
+                onClick={handleEarlyStop}
+                aria-label="Terminar grabación"
+                className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white! transition-transform focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none active:scale-95"
+              >
+                <span className="h-8 w-8 rounded-md bg-error" />
+              </button>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white/60!"
+              >
+                <span
+                  className={`h-8 w-8 rounded-md bg-error ${recording ? "animate-pulse-soft" : "opacity-60"}`}
                 />
               </div>
             )}
-            {phase === "countdown" && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                <span className="font-display text-8xl font-semibold tabular-nums text-white drop-shadow-lg">
-                  {countdown}
-                </span>
-              </div>
+          </div>
+          <div className="flex justify-center">
+            {idle && canSwitchCamera && (
+              <button
+                type="button"
+                onClick={() => void selectCamera(facing === "user" ? "environment" : "user")}
+                disabled={switching}
+                aria-label={`Cambiar a cámara ${facing === "user" ? "trasera" : "frontal"}`}
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 backdrop-blur-sm transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none disabled:opacity-50"
+              >
+                <SwitchCamera className="h-6 w-6" />
+              </button>
             )}
           </div>
         </div>
 
-        {phase === "idle" && (
-          <>
-            {canSwitchCamera && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-text">
-                  <SwitchCamera className="h-4 w-4 text-primary" aria-hidden="true" />
-                  Cámara
-                </span>
-                <div
-                  role="group"
-                  aria-label="Seleccionar cámara"
-                  className="inline-flex rounded-md border border-border bg-surface-2/50 p-0.5"
-                >
-                  {cameraOptions.map((opt) => {
-                    const active = facing === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={active}
-                        disabled={switching}
-                        onClick={() => void selectCamera(opt.value)}
-                        className={`rounded px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-60 ${
-                          active
-                            ? "bg-primary text-primary-foreground shadow-sm"
-                            : "text-muted hover:text-text"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-            <div className="rounded-md border border-border bg-surface-2/50 p-3 text-xs text-muted">
-              <p className="font-medium text-text">Para un análisis preciso:</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                <li>
-                  Coloca la cámara <span className="text-text">de costado</span> al deportista, a la
-                  altura de la cadera.
-                </li>
-                <li>Distancia de ~3 m, con el cuerpo completo (cabeza a pies) visible.</li>
-                <li>Buena iluminación y fondo sin obstáculos.</li>
-              </ul>
-            </div>
-            <Button className="w-full" onClick={handleBeginCountdown} disabled={switching}>
-              Comenzar grabación
-            </Button>
-            <p className="text-center text-xs text-faint">
-              Al iniciar, tendrás {PRECOUNTDOWN_SECS} segundos para colocarte y {RECORD_SECS}{" "}
-              segundos para ejecutar {upload ? "el movimiento" : "la patada"}.
-            </p>
-          </>
+        {recording && allowEarlyStop && (
+          <p className="text-center text-xs font-medium text-white/80">Terminar grabación</p>
         )}
 
-        {phase === "countdown" && (
-          <p className="text-center text-sm text-muted">
-            Prepárate para ejecutar {upload ? "el movimiento" : "la patada"}
+        {idle && (
+          <p className="text-center text-xs text-white/70 [@media(max-height:500px)]:hidden">
+            Tendrás {PRECOUNTDOWN_SECS} s para colocarte y {RECORD_SECS} s para ejecutar {what}.
           </p>
         )}
+      </div>
+    </div>
+  );
 
-        {phase === "recording" && (
-          <>
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="inline-flex items-center gap-1.5 font-medium text-error">
-                  <span
-                    className="h-2 w-2 animate-pulse-soft rounded-full bg-error"
-                    aria-hidden="true"
-                  />
-                  REC
-                </span>
-                <span className="font-display tabular-nums text-text">
-                  {secondsLeft}s <span className="text-faint">/ {RECORD_SECS}s</span>
-                </span>
-              </div>
-              <div
-                className="h-2 w-full overflow-hidden rounded-full bg-surface-2"
-                role="progressbar"
-                aria-valuenow={progress}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="Progreso de grabación"
-              >
-                <div
-                  className="h-full bg-error transition-all duration-1000"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
-            <p className="text-center text-sm text-muted">{recordingHint}</p>
-            {allowEarlyStop && (
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  resetTimer();
-                  stopRecording();
-                }}
-              >
-                Terminar grabación
-              </Button>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+  return (
+    <>
+      {card}
+      {createPortal(viewfinder, document.body)}
+    </>
   );
 }
