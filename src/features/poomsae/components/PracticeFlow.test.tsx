@@ -95,3 +95,52 @@ describe("PracticeFlow review video toggle", () => {
     expect(h.createAttempt.mock.calls[0][0]).toMatchObject({ keep_video: true });
   });
 });
+
+describe("PracticeFlow two-pass recording", () => {
+  const done = {
+    id: 5,
+    mode: "segment",
+    status: "completed",
+    score: 72,
+    camera_role: "",
+    pair: null,
+    sequence_summary: { expected_movements: 4, coverage: 0.81 },
+    element_scores: {},
+    criteria_results: [],
+    feedback: "",
+  };
+
+  it("offers a side pass on a completed segment and sends pair=<front id>", async () => {
+    h.getAttempt.mockResolvedValue(done);
+    render(
+      <FeedbackProvider>
+        <PracticeFlow
+          mode="segment"
+          targetId={3}
+          targetName="Segmento 1"
+          reference={<p>Referencia</p>}
+          athleteId={null}
+          onClose={() => undefined}
+        />
+      </FeedbackProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Estoy listo, grabar/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Grabar (simulado)" }));
+    const offer = await screen.findByRole("button", { name: "Grabar pasada lateral" });
+    expect(screen.getByText(/se midió el 81 %/)).toBeInTheDocument();
+    expect(h.createAttempt.mock.calls[0][0]).toMatchObject({ pair: null });
+
+    h.createAttempt.mockResolvedValue({ id: 6, status: "processing" });
+    fireEvent.click(offer);
+    expect(screen.getByTestId("side-pass-notice")).toHaveTextContent(
+      /a 90° de la primera grabación/,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Grabar (simulado)" }));
+    await waitFor(() => expect(h.createAttempt).toHaveBeenCalledTimes(2));
+    expect(h.createAttempt.mock.calls[1][0]).toMatchObject({
+      mode: "segment",
+      segment: 3,
+      pair: 5,
+    });
+  });
+});

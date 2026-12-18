@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Hand, MinusCircle, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, Hand, MinusCircle, RefreshCw, SwitchCamera, XCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,11 @@ import {
   handShapeLabel,
   hasSequenceResults,
   isHandShapeKey,
+  canAddSidePass,
+  formatCoverage,
+  normalizeFusion,
   normalizeHandCheck,
+  normalizeSequenceSummary,
   notEvaluableText,
 } from "../lib/sequence";
 import { isVideoAvailable } from "../lib/reviewVideo";
@@ -26,10 +30,18 @@ interface Props {
   onRepeat?: () => void;
   repeatLabel?: string;
   onClose?: () => void;
+  /** Two-pass recording: record the same form/segment again from the side. */
+  onSidePass?: () => void;
 }
 
 /** Score, per-element scores, criteria (passed/failed) and Spanish feedback. */
-export default function AttemptResult({ attempt: initial, onRepeat, repeatLabel, onClose }: Props) {
+export default function AttemptResult({
+  attempt: initial,
+  onRepeat,
+  repeatLabel,
+  onClose,
+  onSidePass,
+}: Props) {
   // Local copy refreshed after "Borrar video" (the parent keeps the polled one).
   const [refreshed, setRefreshed] = useState<PoomsaeAttempt | null>(null);
   const attempt = refreshed && refreshed.id === initial.id ? refreshed : initial;
@@ -84,6 +96,9 @@ export default function AttemptResult({ attempt: initial, onRepeat, repeatLabel,
     : attempt.mode === "technique"
       ? "Técnica superada"
       : "Segmento superado";
+  const fusion = normalizeFusion(attempt.fusion);
+  const singleCoverage = normalizeSequenceSummary(attempt.sequence_summary)?.coverage ?? null;
+  const offerSidePass = !!onSidePass && canAddSidePass(attempt);
   const pendingLabel = isFull
     ? `Necesitas ${SEGMENT_PASS_SCORE} para certificar la forma`
     : `Necesitas ${SEGMENT_PASS_SCORE} para superarlo`;
@@ -95,6 +110,7 @@ export default function AttemptResult({ attempt: initial, onRepeat, repeatLabel,
           <div className="flex flex-wrap items-center gap-2">
             <span>{isFull ? "Resultado de la forma completa" : "Resultado del intento"}</span>
             {attempt.script_provisional && <Badge variant="outline">Guion provisional</Badge>}
+            {fusion && <Badge variant="outline">Frente + lateral</Badge>}
           </div>
           <Badge variant={passed ? (isFull ? "highlight" : "success") : "warning"}>
             {passed ? passedLabel : pendingLabel}
@@ -185,6 +201,43 @@ export default function AttemptResult({ attempt: initial, onRepeat, repeatLabel,
                 <li key={i}>{line.replace(/^[-•]\s*/, "")}</li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {fusion && (
+          <div className="rounded-md border border-border p-3 text-sm" data-testid="fusion-summary">
+            <p className="font-semibold text-text">Evaluación combinada (dos grabaciones)</p>
+            <p className="mt-1 text-xs text-muted">
+              Criterios medidos: {formatCoverage(fusion.coverage)}
+              {fusion.passes.map((p) => (
+                <span key={p.role}>
+                  {" "}
+                  · solo {p.role === "front" ? "de frente" : "de lado"} {formatCoverage(p.coverage)}
+                  {p.score != null ? ` (puntaje ${Math.round(p.score)})` : ""}
+                </span>
+              ))}
+              . {fusion.sources.side} criterios vienen de la grabación lateral y{" "}
+              {fusion.sources.front} de la frontal.
+            </p>
+          </div>
+        )}
+
+        {offerSidePass && (
+          <div className="flex flex-wrap items-start gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
+            <SwitchCamera className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="font-medium text-text">Mejora la evaluación con una pasada lateral</p>
+              <p className="text-xs text-muted">
+                {singleCoverage != null &&
+                  `Con una sola cámara se midió el ${formatCoverage(singleCoverage)} de los criterios. `}
+                Graba otra vez {isFull ? "la forma" : "el segmento"} con la cámara a un costado (a
+                90° de esta grabación): las líneas que van hacia la cámara se verán de perfil y se
+                combinan ambas grabaciones movimiento por movimiento.
+              </p>
+            </div>
+            <Button size="sm" onClick={onSidePass}>
+              Grabar pasada lateral
+            </Button>
           </div>
         )}
 

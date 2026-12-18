@@ -255,6 +255,26 @@ export interface PoomsaeAttempt {
   /** Analysis diagnostics (raw; see lib/reviewVideo normalizeAnalysisQuality). */
   analysis_quality?: unknown;
   has_recording?: boolean;
+  /** Two-pass recording: "front" | "side" | "" (single pass). */
+  camera_role?: string;
+  /** Side pass: id of the front pass it was fused with. */
+  pair?: number | null;
+  /** Side pass once fused (raw; see lib/sequence normalizeFusion). */
+  fusion?: unknown;
+}
+
+export interface FusionPass {
+  attempt: number | null;
+  role: "front" | "side";
+  score: number | null;
+  /** Share (0–1) of the criteria that pass could measure on its own. */
+  coverage: number | null;
+}
+
+export interface FusionInfo {
+  passes: FusionPass[];
+  coverage: number | null;
+  sources: { front: number; side: number };
 }
 
 export type CameraViewDetected = CameraView | "oblique" | "unknown";
@@ -315,6 +335,8 @@ export interface AttemptUpload {
   landmarks?: LandmarkFrame[] | null;
   /** "Guardar video para revisión" (default false). */
   keep_video?: boolean;
+  /** Two-pass recording: id of the front pass this side recording pairs with. */
+  pair?: number | null;
 }
 
 // --- Calibration tools (C.4) -------------------------------------------------

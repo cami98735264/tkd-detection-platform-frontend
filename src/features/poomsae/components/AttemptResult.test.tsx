@@ -301,4 +301,39 @@ describe("AttemptResult", () => {
     render(<AttemptResult attempt={{ ...attempt, status: "failed", feedback: "" }} />);
     expect(screen.getByText("No se pudo analizar el intento")).toBeInTheDocument();
   });
+
+  it("shows the combined front + side evaluation", () => {
+    render(
+      <AttemptResult
+        attempt={{
+          ...attempt,
+          camera_role: "side",
+          pair: 3,
+          fusion: {
+            passes: [
+              { attempt: 3, role: "front", score: 71, coverage: 0.78 },
+              { attempt: 4, role: "side", score: 69, coverage: 0.74 },
+            ],
+            coverage: 0.97,
+            sources: { front: 30, side: 12 },
+          },
+        }}
+        onSidePass={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Frente + lateral")).toBeInTheDocument();
+    expect(screen.getByTestId("fusion-summary")).toHaveTextContent("Criterios medidos: 97 %");
+    expect(screen.getByTestId("fusion-summary")).toHaveTextContent(
+      "solo de lado 74 % (puntaje 69)",
+    );
+    // already a side pass: no further side-pass offer
+    expect(screen.queryByRole("button", { name: "Grabar pasada lateral" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer a side pass for a single technique", () => {
+    render(
+      <AttemptResult attempt={{ ...attempt, mode: "technique" }} onSidePass={() => undefined} />,
+    );
+    expect(screen.queryByRole("button", { name: "Grabar pasada lateral" })).not.toBeInTheDocument();
+  });
 });

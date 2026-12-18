@@ -48,6 +48,7 @@ export function attemptFormData(data: AttemptUpload): FormData {
   }
   // Opt-in review video ("Guardar video para revisión"), off by default.
   fd.append("keep_video", data.keep_video ? "true" : "false");
+  if (data.pair != null) fd.append("pair", String(data.pair));
   return fd;
 }
 

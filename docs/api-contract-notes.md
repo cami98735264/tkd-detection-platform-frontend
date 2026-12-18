@@ -105,3 +105,13 @@ Backend doc: `docs/poomsae-single-camera.md`. All fields optional (legacy attemp
 - `criteria_results[*].evaluable === false` (+ `reason`: `"depth"` | `"occluded"`): the camera could not measure it; `score`/`passed` are null. Rendered neutral ("No evaluable (…)"), never as a fail.
 - `movement_results[*].performed` / `verified` / `observability {status: full|partial|not_verifiable, view, coverage, not_evaluable[]}`: a movement can be done in order but not verifiable (back to the camera). Normalised in `lib/sequence.ts` (`normalizeMovementResults`, `observabilityLabel`).
 - `sequence_summary.matched_in_order` counts performed movements; new `verified`, `not_verifiable`, `partially_evaluated`, `coverage`.
+
+## Poomsae two-pass recording (front + side)
+
+`POST /api/v1/poomsae/attempts/` accepts `pair` (id of the athlete's first
+segment/full attempt of the same target). Attempts expose `camera_role`
+(`"front" | "side" | ""`), `pair` and `fusion`
+(`{passes: [{attempt, role, score, coverage}], coverage, sources: {front, side}}`,
+side pass only, once both passes are analysed). The side pass's
+score/criteria/movements are then the per-movement fusion; criteria rows carry
+`source: "front" | "side"`, `sequence_summary.fused = true`.

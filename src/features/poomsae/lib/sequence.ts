@@ -4,6 +4,7 @@
 import { config } from "@/config/env";
 
 import type {
+  FusionInfo,
   HandCheck,
   MovementCheck,
   MovementObservability,
@@ -241,6 +242,43 @@ function normalizeObservability(v: unknown): MovementObservability | null {
       .map((r) => ({ label: str(r.label), reason: typeof r.reason === "string" ? r.reason : null }))
       .filter((r) => r.label !== ""),
   };
+}
+
+/** `fusion` of a two-pass (front + side) attempt, or null. */
+export function normalizeFusion(v: unknown): FusionInfo | null {
+  if (!isObj(v)) return null;
+  const passes = list(v.passes)
+    .filter(isObj)
+    .map((p) => ({
+      attempt: num(p.attempt),
+      role: p.role === "side" ? ("side" as const) : ("front" as const),
+      score: num(p.score),
+      coverage: num(p.coverage),
+    }));
+  if (passes.length === 0) return null;
+  const sources = isObj(v.sources) ? v.sources : {};
+  return {
+    passes,
+    coverage: num(v.coverage),
+    sources: { front: num(sources.front) ?? 0, side: num(sources.side) ?? 0 },
+  };
+}
+
+/** A segment/full result that can still get a side pass (two-pass recording). */
+export function canAddSidePass(
+  attempt: Pick<PoomsaeAttempt, "mode" | "status" | "camera_role" | "pair">,
+): boolean {
+  return (
+    attempt.mode !== "technique" &&
+    attempt.status === "completed" &&
+    attempt.camera_role !== "side" &&
+    !attempt.pair
+  );
+}
+
+/** Coverage 0–1 → "84 %" ("—" when unknown). */
+export function formatCoverage(v: number | null | undefined): string {
+  return v == null ? "—" : `${Math.round(v * 100)} %`;
 }
 
 /** Short label of what one camera could measure of a performed movement, or null. */

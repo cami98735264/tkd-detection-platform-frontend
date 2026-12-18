@@ -60,6 +60,8 @@ export default function PracticeFlow({
   const [uploadingFile, setUploadingFile] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [keepVideo, setKeepVideo] = useState(false);
+  /** Two-pass recording: id of the front pass the next recording pairs with. */
+  const [pairWith, setPairWith] = useState<number | null>(null);
   const finishedId = done && attempt ? attempt.id : null;
   const onFinishedRef = useRef(onFinished);
   useEffect(() => {
@@ -80,13 +82,20 @@ export default function PracticeFlow({
         recording,
         landmarks: recording ? null : landmarks,
         keep_video: keepVideo,
+        pair: pairWith,
       });
       return created.id;
     },
-    [mode, targetId, athleteId, keepVideo],
+    [mode, targetId, athleteId, keepVideo, pairWith],
   );
 
   const repeat = () => {
+    setPairWith(null);
+    setAttemptId(null);
+    setStep("record");
+  };
+  const sidePass = (frontId: number) => {
+    setPairWith(frontId);
     setAttemptId(null);
     setStep("record");
   };
@@ -150,6 +159,23 @@ export default function PracticeFlow({
       {step === "record" && (
         <ConsentGate athleteId={athleteId}>
           <div className="space-y-4">
+            {pairWith != null && (
+              <div
+                className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm text-text"
+                data-testid="side-pass-notice"
+              >
+                <Camera className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <div className="space-y-1">
+                  <p className="font-medium">Pasada lateral</p>
+                  <p className="text-muted">
+                    Mueve la cámara a un costado: a 90° de la primera grabación, a la misma
+                    distancia, con todo el recorrido dentro del encuadre. Ejecuta lo mismo otra vez,
+                    desde el mismo punto de inicio. Las dos grabaciones se combinan movimiento por
+                    movimiento.
+                  </p>
+                </div>
+              </div>
+            )}
             {isFull && (
               <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-text">
                 <AlertTriangle
@@ -247,6 +273,7 @@ export default function PracticeFlow({
             onRepeat={repeat}
             repeatLabel={repeatLabel}
             onClose={onClose}
+            onSidePass={() => sidePass(attempt.id)}
           />
         ) : (
           <Card>
