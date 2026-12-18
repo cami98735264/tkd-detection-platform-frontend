@@ -6,6 +6,7 @@ import { config } from "@/config/env";
 import type {
   HandCheck,
   MovementCheck,
+  MovementObservability,
   MovementResult,
   Poomsae,
   PoomsaeAttempt,
@@ -84,6 +85,10 @@ function fk(v: unknown): { id: number | null; name: string | null } {
 }
 
 /** List from a bare array, a paginated body or `{movements: [...]}`. */
+function numbers(v: unknown): number[] {
+  return Array.isArray(v) ? v.map(num).filter((n): n is number => n != null) : [];
+}
+
 function list(data: unknown, key?: string): unknown[] {
   if (Array.isArray(data)) return data;
   if (isObj(data)) {
@@ -208,16 +213,61 @@ function check(v: unknown): MovementCheck | null {
   };
 }
 
+/** Why a criterion could not be measured with a single camera. */
+export const CRITERION_REASON_LABEL: Record<string, string> = {
+  depth: "en profundidad respecto a la cámara",
+  occluded: "oculto para la cámara",
+};
+
+/** "No evaluable (en profundidad respecto a la cámara)". */
+export function notEvaluableText(reason: string | null | undefined): string {
+  const why = reason ? CRITERION_REASON_LABEL[reason] : null;
+  return why ? `No evaluable (${why})` : "No evaluable";
+}
+
+function normalizeObservability(v: unknown): MovementObservability | null {
+  if (!isObj(v)) return null;
+  const status =
+    v.status === "full" || v.status === "partial" || v.status === "not_verifiable"
+      ? v.status
+      : null;
+  if (!status) return null;
+  return {
+    status,
+    view: typeof v.view === "string" && v.view ? v.view : null,
+    coverage: num(v.coverage),
+    notEvaluable: list(v.not_evaluable)
+      .filter(isObj)
+      .map((r) => ({ label: str(r.label), reason: typeof r.reason === "string" ? r.reason : null }))
+      .filter((r) => r.label !== ""),
+  };
+}
+
+/** Short label of what one camera could measure of a performed movement, or null. */
+export function observabilityLabel(o: MovementObservability | null): string | null {
+  if (!o || o.status === "full") return null;
+  if (o.status === "not_verifiable") return "No verificable con una cámara";
+  return o.coverage != null
+    ? `Evaluado parcialmente (${Math.round(o.coverage * 100)} %)`
+    : "Evaluado parcialmente";
+}
+
 /** `movement_results` of a sequence attempt; [] for legacy attempts. */
 export function normalizeMovementResults(data: unknown): MovementResult[] {
   return list(data)
     .filter(isObj)
     .map((r) => {
       const number = num(r.number) ?? 0;
+      const matched = r.matched === true;
+      // Legacy rows have no performed/verified: a match was both.
+      const performed = typeof r.performed === "boolean" ? r.performed : matched;
       return {
         number,
         name: str(r.name) || `Movimiento ${number}`,
-        matched: r.matched === true,
+        matched,
+        performed,
+        verified: typeof r.verified === "boolean" ? r.verified : matched,
+        observability: normalizeObservability(r.observability),
         time_s: num(r.time_s),
         score: num(r.score),
         turn: check(r.turn),
@@ -245,6 +295,10 @@ export function normalizeSequenceSummary(data: unknown): SequenceSummary | null 
     extra: num(data.extra) ?? 0,
     order_ok: data.order_ok === true,
     trailing: data.trailing === true,
+    verified: num(data.verified),
+    not_verifiable: numbers(data.not_verifiable),
+    partially_evaluated: numbers(data.partially_evaluated),
+    coverage: num(data.coverage),
   };
 }
 

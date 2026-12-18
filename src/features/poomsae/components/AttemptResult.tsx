@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Hand, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, Hand, MinusCircle, RefreshCw, XCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   hasSequenceResults,
   isHandShapeKey,
   normalizeHandCheck,
+  notEvaluableText,
 } from "../lib/sequence";
 import { isVideoAvailable } from "../lib/reviewVideo";
 import { elementLabel, SEGMENT_PASS_SCORE } from "../lib/video";
@@ -143,7 +144,12 @@ export default function AttemptResult({ attempt: initial, onRepeat, repeatLabel,
             <ul className="divide-y divide-divider rounded-md border border-border">
               {criteria.map((c) => (
                 <li key={c.key} className="flex items-start gap-3 px-3 py-2 text-sm">
-                  {c.passed ? (
+                  {c.evaluable === false ? (
+                    <MinusCircle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-muted"
+                      aria-label="No evaluable"
+                    />
+                  ) : c.passed ? (
                     <CheckCircle2
                       className="mt-0.5 h-4 w-4 shrink-0 text-success"
                       aria-label="Cumplido"
@@ -157,7 +163,9 @@ export default function AttemptResult({ attempt: initial, onRepeat, repeatLabel,
                   <div className="min-w-0 flex-1">
                     <p className="text-text">{c.label}</p>
                     <p className="text-xs text-muted">
-                      Medido: {shown(c.key, c.value) ?? "—"}
+                      {c.evaluable === false
+                        ? notEvaluableText(c.reason)
+                        : `Medido: ${shown(c.key, c.value) ?? "—"}`}
                       {c.expected != null && c.expected !== "" && (
                         <> · Esperado: {shown(c.key, c.expected)}</>
                       )}

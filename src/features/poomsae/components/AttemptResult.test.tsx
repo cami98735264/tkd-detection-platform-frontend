@@ -224,6 +224,79 @@ describe("AttemptResult", () => {
     expect(screen.getByText(/Mano muy pequeña en el video/)).toBeInTheDocument();
   });
 
+  it("shows what a single camera could not measure as neutral, never as a fail", () => {
+    render(
+      <AttemptResult
+        attempt={{
+          ...attempt,
+          mode: "full",
+          criteria_results: [
+            {
+              key: "2.ap_kubi.front_knee",
+              label: "Mov. 2 · Ap kubi: Rodilla delantera flexionada",
+              value: null,
+              expected: "95–135°",
+              passed: false,
+              evaluable: false,
+              reason: "depth",
+            },
+          ],
+          movement_results: [
+            {
+              number: 2,
+              name: "Ap kubi · Momtong jireugi",
+              matched: true,
+              performed: true,
+              verified: true,
+              time_s: 4,
+              score: 90,
+              observability: {
+                status: "partial",
+                view: "away",
+                coverage: 0.5,
+                not_evaluable: [
+                  { label: "Mov. 2 · Ap kubi: Rodilla delantera flexionada", reason: "depth" },
+                ],
+              },
+            },
+            {
+              number: 3,
+              name: "Ap kubi · Momtong jireugi",
+              matched: false,
+              performed: true,
+              verified: false,
+              time_s: 6,
+              score: null,
+              observability: { status: "not_verifiable", view: "away", coverage: 0 },
+            },
+          ],
+          sequence_summary: {
+            expected_movements: 2,
+            detected_movements: 2,
+            matched_in_order: 2,
+            verified: 1,
+            not_verifiable: [3],
+            coverage: 0.5,
+            missing: [],
+            extra: 0,
+            order_ok: true,
+          },
+        }}
+      />,
+    );
+    expect(screen.getAllByLabelText("No evaluable").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/No evaluable \(en profundidad respecto a la cámara\)/),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("No cumplido")).not.toBeInTheDocument();
+    expect(screen.getByText("Evaluado parcialmente (50 %)")).toBeInTheDocument();
+    expect(screen.getByText("No verificable con una cámara")).toBeInTheDocument();
+    expect(screen.getByLabelText("Ejecutado, no verificable")).toBeInTheDocument();
+    expect(screen.getByTestId("single-camera-note")).toHaveTextContent(
+      "se pudo medir el 50 % de los criterios",
+    );
+  });
+
   it("explains a failed analysis", () => {
     render(<AttemptResult attempt={{ ...attempt, status: "failed", feedback: "" }} />);
     expect(screen.getByText("No se pudo analizar el intento")).toBeInTheDocument();

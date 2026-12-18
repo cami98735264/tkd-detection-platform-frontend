@@ -155,7 +155,25 @@ export interface MovementResult {
   /** Camera-relative facing of the hold: camera | away | left | right (null = not measurable). */
   facing: string | null;
   hand: HandCheck | null;
+  /** Done in order (verified by its shape, or not verifiable with one camera). */
+  performed: boolean;
+  /** Recognised by its shape (same as `matched`). */
+  verified: boolean;
+  /** What a single camera could measure of the movement (null when not performed). */
+  observability: MovementObservability | null;
   issues: string[];
+}
+
+/** `full` = every criterion measured, `partial` = some not measurable, `not_verifiable` = none. */
+export type ObservabilityStatus = "full" | "partial" | "not_verifiable";
+
+export interface MovementObservability {
+  status: ObservabilityStatus;
+  /** Camera-relative facing: camera | away | left | right (null = unknown/diagonal). */
+  view: string | null;
+  /** Share (0–1) of the movement's criteria that could be measured. */
+  coverage: number | null;
+  notEvaluable: { label: string; reason: string | null }[];
 }
 
 export interface SequenceSummary {
@@ -167,6 +185,14 @@ export interface SequenceSummary {
   order_ok: boolean;
   /** Another position was held after the last movement ("una sola vez"). */
   trailing: boolean;
+  /** Movements recognised by their shape (≤ matched_in_order); null on legacy attempts. */
+  verified: number | null;
+  /** Done in order but not verifiable with one camera (back to the camera…). */
+  not_verifiable: number[];
+  /** Recognised, but some criteria could not be measured. */
+  partially_evaluated: number[];
+  /** Share (0–1) of the criteria of the performed movements that could be measured. */
+  coverage: number | null;
 }
 
 export interface SegmentResult {
@@ -186,6 +212,10 @@ export interface CriterionResult {
   value: number | string | null;
   expected: string | number | null;
   passed: boolean;
+  /** false = the camera could not measure it (no points taken off). */
+  evaluable?: boolean;
+  /** Why it was not evaluable: "depth" | "occluded". */
+  reason?: string | null;
 }
 
 export interface PoomsaeAttempt {

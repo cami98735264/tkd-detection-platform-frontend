@@ -19,6 +19,8 @@ import {
   normalizeMovements,
   normalizeSegmentResults,
   normalizeSequenceSummary,
+  notEvaluableText,
+  observabilityLabel,
   referenceVideoSrc,
   stepLabel,
   toMovementDraft,
@@ -166,6 +168,10 @@ describe("sequence results", () => {
       extra: 0,
       order_ok: true,
       trailing: false,
+      verified: null,
+      not_verifiable: [],
+      partially_evaluated: [],
+      coverage: null,
     });
     expect(
       normalizeSequenceSummary({ expected_movements: 2, extra: 1, trailing: true })?.trailing,
@@ -179,6 +185,62 @@ describe("sequence results", () => {
       { segment: 3, segment_name: "Inicio", score: 75, matched: 5, expected: 6 },
       { segment: 4, segment_name: "Final", score: null, matched: null, expected: null },
     ]);
+  });
+
+  it("reads single-camera observability (performed vs verified, not evaluable criteria)", () => {
+    const [legacy, partial, hidden, missing] = normalizeMovementResults([
+      { number: 1, matched: true },
+      {
+        number: 2,
+        matched: true,
+        performed: true,
+        verified: true,
+        observability: {
+          status: "partial",
+          view: "away",
+          coverage: 0.67,
+          not_evaluable: [{ label: "Mov. 2 · Ap kubi: Rodilla delantera", reason: "depth" }, {}],
+        },
+      },
+      {
+        number: 3,
+        matched: false,
+        performed: true,
+        verified: false,
+        observability: { status: "not_verifiable", view: "away", coverage: 0 },
+      },
+      { number: 4, matched: false, performed: false, observability: { status: "bogus" } },
+    ]);
+    expect(legacy).toMatchObject({ performed: true, verified: true, observability: null });
+    expect(partial.observability).toEqual({
+      status: "partial",
+      view: "away",
+      coverage: 0.67,
+      notEvaluable: [{ label: "Mov. 2 · Ap kubi: Rodilla delantera", reason: "depth" }],
+    });
+    expect(observabilityLabel(partial.observability)).toBe("Evaluado parcialmente (67 %)");
+    expect(hidden).toMatchObject({ performed: true, verified: false, matched: false });
+    expect(observabilityLabel(hidden.observability)).toBe("No verificable con una cámara");
+    expect(missing).toMatchObject({ performed: false, observability: null });
+    expect(observabilityLabel(null)).toBeNull();
+    expect(notEvaluableText("depth")).toBe("No evaluable (en profundidad respecto a la cámara)");
+    expect(notEvaluableText("occluded")).toBe("No evaluable (oculto para la cámara)");
+    expect(notEvaluableText(null)).toBe("No evaluable");
+    expect(
+      normalizeSequenceSummary({
+        expected_movements: 20,
+        matched_in_order: 18,
+        verified: 16,
+        not_verifiable: [19, "20"],
+        partially_evaluated: [5],
+        coverage: 0.8,
+      }),
+    ).toMatchObject({
+      verified: 16,
+      not_verifiable: [19, 20],
+      partially_evaluated: [5],
+      coverage: 0.8,
+    });
   });
 
   it("keeps unmeasurable checks as null (never a fail) and reads lead foot and facing", () => {

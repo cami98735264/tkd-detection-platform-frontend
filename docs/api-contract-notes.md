@@ -97,3 +97,11 @@ automatically (`withCredentials: true` in `src/lib/http.ts`).
   production stores an empty `recording_url` without error when the field is
   missing (creating a session that fails later), so a runtime fallback can't
   detect it. Switch to multipart only after the new backend is deployed.
+
+## Poomsae single-camera observability (Dec 2026)
+
+Backend doc: `docs/poomsae-single-camera.md`. All fields optional (legacy attempts render as before):
+
+- `criteria_results[*].evaluable === false` (+ `reason`: `"depth"` | `"occluded"`): the camera could not measure it; `score`/`passed` are null. Rendered neutral ("No evaluable (…)"), never as a fail.
+- `movement_results[*].performed` / `verified` / `observability {status: full|partial|not_verifiable, view, coverage, not_evaluable[]}`: a movement can be done in order but not verifiable (back to the camera). Normalised in `lib/sequence.ts` (`normalizeMovementResults`, `observabilityLabel`).
+- `sequence_summary.matched_in_order` counts performed movements; new `verified`, `not_verifiable`, `partially_evaluated`, `coverage`.

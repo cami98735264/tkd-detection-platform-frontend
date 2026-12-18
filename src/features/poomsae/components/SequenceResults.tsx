@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, EyeOff, XCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/features/gamification/components/ProgressBar";
@@ -6,17 +6,20 @@ import { cn } from "@/lib/utils";
 
 import {
   formatClipTime,
+  CRITERION_REASON_LABEL,
+  FACING_LABEL,
   HAND_REASON_LABEL,
   handShapeLabel,
   leadLabel,
   normalizeMovementResults,
   normalizeSegmentResults,
   normalizeSequenceSummary,
+  observabilityLabel,
   stepLabel,
   turnLabel,
 } from "../lib/sequence";
 import { SEGMENT_PASS_SCORE } from "../lib/video";
-import type { HandCheck, MovementCheck, PoomsaeAttempt } from "../types";
+import type { HandCheck, MovementCheck, MovementObservability, PoomsaeAttempt } from "../types";
 
 function asNumber(v: MovementCheck["expected"]): number | null {
   if (typeof v === "number") return v;
@@ -86,6 +89,32 @@ export function HandShapeLine({ hand }: { hand: HandCheck }) {
 }
 
 /**
+ * What one camera could not measure of a movement (single-camera limits:
+ * back to the camera, limbs hidden, stance along the camera axis). Never a fail.
+ */
+export function ObservabilityLine({ o }: { o: MovementObservability }) {
+  const label = observabilityLabel(o);
+  if (!label) return null;
+  const where = o.view ? FACING_LABEL[o.view] : null;
+  const hidden =
+    o.status === "partial"
+      ? o.notEvaluable.map((r) => {
+          const name = r.label.split(": ").pop() ?? r.label;
+          const why = r.reason ? CRITERION_REASON_LABEL[r.reason] : null;
+          return why ? `${name} (${why})` : name;
+        })
+      : [];
+  return (
+    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+      <Badge variant="outline-muted" title={where ? `Ejecutado ${where}` : undefined}>
+        {label}
+      </Badge>
+      {hidden.length > 0 && <span>No medible con una cámara: {hidden.join(", ")}.</span>}
+    </div>
+  );
+}
+
+/**
  * Sequence analysis of a segment / full attempt (C.2/C.3): summary, per
  * segment scores (full mode) and the movement-by-movement timeline.
  */
@@ -126,6 +155,17 @@ export default function SequenceResults({
             {summary.order_ok ? "Orden correcto." : "El orden de los movimientos no es correcto."}
             {summary.missing.length > 0 && <> Faltan: {summary.missing.join(", ")}.</>}
           </p>
+          {(summary.not_verifiable.length > 0 ||
+            (summary.coverage != null && summary.coverage < 1)) && (
+            <p className="mt-1 text-xs text-muted" data-testid="single-camera-note">
+              Con una sola cámara
+              {summary.coverage != null &&
+                ` se pudo medir el ${Math.round(summary.coverage * 100)} % de los criterios`}
+              {summary.not_verifiable.length > 0 &&
+                `; movimientos no verificables (de espaldas u ocultos): ${summary.not_verifiable.join(", ")}`}
+              . Lo que la cámara no ve no resta puntos.
+            </p>
+          )}
         </div>
       )}
 
@@ -168,6 +208,11 @@ export default function SequenceResults({
                     className="mt-0.5 h-4 w-4 shrink-0 text-success"
                     aria-label="Detectado"
                   />
+                ) : m.performed ? (
+                  <EyeOff
+                    className="mt-0.5 h-4 w-4 shrink-0 text-muted"
+                    aria-label="Ejecutado, no verificable"
+                  />
                 ) : (
                   <XCircle
                     className="mt-0.5 h-4 w-4 shrink-0 text-error"
@@ -184,8 +229,9 @@ export default function SequenceResults({
                     {m.lead && <CheckBadge kind="lead" check={m.lead} />}
                   </div>
                   <span className="block text-xs text-muted">
-                    {m.matched ? `En ${formatClipTime(m.time_s)}` : "No se detectó"}
+                    {m.performed ? `En ${formatClipTime(m.time_s)}` : "No se detectó"}
                   </span>
+                  {m.observability && <ObservabilityLine o={m.observability} />}
                   {m.hand && <HandShapeLine hand={m.hand} />}
                   {m.issues.length > 0 && (
                     <ul className="mt-1 list-disc pl-4 text-xs text-muted">

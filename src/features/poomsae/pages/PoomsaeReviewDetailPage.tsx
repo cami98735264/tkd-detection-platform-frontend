@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  MinusCircle,
   Play,
   Trash2,
   VideoOff,
@@ -36,7 +37,13 @@ import {
   normalizeCriteria,
 } from "../lib/reviewVideo";
 import { CheckBadge, HandShapeLine } from "../components/SequenceResults";
-import { FACING_LABEL, formatClipTime, normalizeMovementResults } from "../lib/sequence";
+import {
+  FACING_LABEL,
+  formatClipTime,
+  normalizeMovementResults,
+  notEvaluableText,
+  observabilityLabel,
+} from "../lib/sequence";
 import type { AnalysisQuality, CriterionResult, PoomsaeAttempt } from "../types";
 
 function Passed({ ok }: { ok: boolean }) {
@@ -53,12 +60,17 @@ function CriteriaList({ criteria }: { criteria: CriterionResult[] }) {
     <ul className="space-y-1">
       {criteria.map((c) => (
         <li key={c.key} className="flex items-start gap-2 text-xs">
-          <Passed ok={c.passed} />
+          {c.evaluable === false ? (
+            <MinusCircle className="h-4 w-4 shrink-0 text-muted" aria-label="No evaluable" />
+          ) : (
+            <Passed ok={c.passed} />
+          )}
           <span className="text-text">
             {c.label}
             <span className="text-muted">
               {" "}
-              · Esperado: {c.expected ?? "—"} · Detectado: {c.value ?? "—"}
+              · Esperado: {c.expected ?? "—"} ·{" "}
+              {c.evaluable === false ? notEvaluableText(c.reason) : `Detectado: ${c.value ?? "—"}`}
             </span>
           </span>
         </li>
@@ -295,9 +307,21 @@ export default function PoomsaeReviewDetailPage() {
                         <td className="py-2 pr-2 tabular-nums">{m.number}</td>
                         <td className="space-y-1 py-2 pr-2">
                           <p className="flex items-center gap-2 font-medium text-text">
-                            <Passed ok={m.matched} />
+                            {m.performed && !m.verified ? (
+                              <MinusCircle
+                                className="h-4 w-4 shrink-0 text-muted"
+                                aria-label="No verificable"
+                              />
+                            ) : (
+                              <Passed ok={m.matched} />
+                            )}
                             {m.name}
-                            {!m.matched && <Badge variant="warning">No reconocido</Badge>}
+                            {!m.performed && <Badge variant="warning">No reconocido</Badge>}
+                            {observabilityLabel(m.observability) && (
+                              <Badge variant="outline-muted">
+                                {observabilityLabel(m.observability)}
+                              </Badge>
+                            )}
                           </p>
                           {(m.turn || m.step || m.lead || m.facing) && (
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">

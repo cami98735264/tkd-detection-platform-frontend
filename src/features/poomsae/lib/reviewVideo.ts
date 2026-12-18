@@ -141,6 +141,8 @@ export function normalizeCriteria(raw: unknown): CriterionResult[] {
     value: typeof c.value === "string" ? c.value : num(c.value),
     expected: typeof c.expected === "string" ? c.expected : num(c.expected),
     passed: c.passed === true,
+    evaluable: c.evaluable !== false,
+    reason: typeof c.reason === "string" ? c.reason : null,
   }));
 }
 
