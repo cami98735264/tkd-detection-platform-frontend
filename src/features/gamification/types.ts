@@ -28,7 +28,12 @@ export interface BadgeInfo {
 
 export type ChallengeKind = "kick" | "weekly";
 export type ChallengeMetric =
-  "sessions" | "min_score" | "practice_days" | "attendance_days" | "poomsae_segments";
+  | "sessions"
+  | "min_score"
+  | "practice_days"
+  | "attendance_days"
+  | "poomsae_segments"
+  | "theory_passed";
 
 export interface ActiveChallenge {
   id: number;

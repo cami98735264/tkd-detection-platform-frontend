@@ -100,6 +100,7 @@ export const METRIC_LABEL: Record<ChallengeMetric, string> = {
   practice_days: "Días de práctica",
   attendance_days: "Días de asistencia",
   poomsae_segments: "Segmentos de Poomsae",
+  theory_passed: "Evaluaciones teóricas aprobadas",
 };
 
 export const PERIOD_LABEL: Record<LeaderboardPeriod, string> = {
@@ -117,6 +118,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   practice_log: "Práctica",
   challenge: "Reto",
   badge: "Insignia",
+  theory: "Evaluación teórica",
 };
 
 /** Fallback when /athlete-categories/ is unavailable (contract Req 3). */

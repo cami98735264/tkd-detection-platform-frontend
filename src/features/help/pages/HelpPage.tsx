@@ -1,4 +1,5 @@
 import {
+  Award,
   BookOpen,
   Calendar,
   ClipboardCheck,
@@ -7,6 +8,7 @@ import {
   Mail,
   Package,
   ShieldCheck,
+  Target,
   Trophy,
   Users,
   type LucideIcon,
@@ -65,6 +67,16 @@ const SECTIONS: Section[] = [
     icon: Calendar,
     title: "Eventos",
     body: "Consulta los eventos del club y responde «Asistiré» o «No asistiré» hasta que comiencen. Los acudientes responden por cada hijo. El maestro crea los eventos, los publica y ve quién asistirá.",
+  },
+  {
+    icon: Target,
+    title: "Retos y evaluaciones",
+    body: "Presenta las evaluaciones teóricas de tu cinturón, repasa las anteriores y sigue tus retos. Aprobar una evaluación suma XP una sola vez. Los acudientes ven los resultados de sus hijos.",
+  },
+  {
+    icon: Award,
+    title: "Diplomas",
+    body: "Con autorización del maestro puedes ver, cargar y descargar diplomas, también los de años anteriores. El maestro revisa cada diploma cargado antes de aprobarlo.",
   },
   {
     icon: Package,

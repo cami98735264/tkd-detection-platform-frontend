@@ -68,9 +68,18 @@ describe("dashboard route table", () => {
 
   it("guards the promotions, gamification and poomsae pages per role", () => {
     expect(rolesOf(byPath.get("ascensos")!.guard)).toEqual(["administrator"]);
-    expect(rolesOf(byPath.get("retos")!.guard)).toEqual(["administrator"]);
+    for (const path of ["retos/evaluaciones/nueva", "retos/evaluaciones/:evaluationId"]) {
+      expect(rolesOf(byPath.get(path)!.guard), path).toEqual(["administrator"]);
+    }
     expect(rolesOf(byPath.get("mis-diplomas")!.guard)).toEqual(["sportsman", "parent"]);
-    for (const path of ["progreso", "clasificacion", "poomsae", "poomsae/:id"]) {
+    for (const path of [
+      "progreso",
+      "clasificacion",
+      "poomsae",
+      "poomsae/:id",
+      "retos",
+      "retos/intentos/:attemptId",
+    ]) {
       expect([...rolesOf(byPath.get(path)!.guard)].sort(), path).toEqual([
         "administrator",
         "parent",

@@ -60,9 +60,10 @@ const PromotionsAdminPage = lazyPage(
 const MyDiplomasPage = lazyPage(() => import("@/features/promotions/pages/MyDiplomasPage"));
 const ProgressPage = lazyPage(() => import("@/features/gamification/pages/ProgressPage"));
 const LeaderboardPage = lazyPage(() => import("@/features/gamification/pages/LeaderboardPage"));
-const ChallengesAdminPage = lazyPage(
-  () => import("@/features/gamification/pages/ChallengesAdminPage"),
-);
+// Challenges + theory evaluations.
+const ChallengesPage = lazyPage(() => import("@/features/theory/pages/ChallengesPage"));
+const EvaluationEditorPage = lazyPage(() => import("@/features/theory/pages/EvaluationEditorPage"));
+const AttemptPage = lazyPage(() => import("@/features/theory/pages/AttemptPage"));
 const PoomsaeCatalogPage = lazyPage(() => import("@/features/poomsae/pages/PoomsaeCatalogPage"));
 const PoomsaeDetailPage = lazyPage(() => import("@/features/poomsae/pages/PoomsaeDetailPage"));
 // Poomsae admin: reference videos, movement scripts, calibration (Addendum C.7).
@@ -205,7 +206,22 @@ export const dashboardRoutes: DashboardRoute[] = [
   // Gamification (Req 7).
   { path: "progreso", element: <ProgressPage />, guard: EVERYONE },
   { path: "clasificacion", element: <LeaderboardPage />, guard: EVERYONE },
-  { path: "retos", element: <ChallengesAdminPage />, guard: ADMIN },
+  { path: "retos", element: <ChallengesPage />, guard: { module: "challenges" } },
+  {
+    path: "retos/evaluaciones/nueva",
+    element: <EvaluationEditorPage />,
+    guard: { module: "challenges", action: "create" },
+  },
+  {
+    path: "retos/evaluaciones/:evaluationId",
+    element: <EvaluationEditorPage />,
+    guard: { module: "challenges", action: "edit" },
+  },
+  {
+    path: "retos/intentos/:attemptId",
+    element: <AttemptPage />,
+    guard: { module: "challenges" },
+  },
   // Poomsae (Req 8).
   { path: "poomsae", element: <PoomsaeCatalogPage />, guard: EVERYONE },
   { path: "poomsae/:id", element: <PoomsaeDetailPage />, guard: EVERYONE },

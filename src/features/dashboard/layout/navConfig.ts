@@ -50,7 +50,7 @@ const progressGroups: Record<RoleName, NavGroup> = {
     items: [
       { to: "/dashboard/ascensos", label: "Ascensos de cinturón", icon: Award },
       { to: "/dashboard/poomsae", label: "Poomsae", icon: Footprints },
-      { to: "/dashboard/retos", label: "Retos", icon: Target },
+      { to: "/dashboard/retos", label: "Retos y evaluaciones", icon: Target },
       { to: "/dashboard/clasificacion", label: "Clasificación", icon: Medal },
       { to: "/dashboard/progreso", label: "Progreso", icon: Sparkles },
     ],
@@ -59,6 +59,7 @@ const progressGroups: Record<RoleName, NavGroup> = {
     heading: "Progreso",
     items: [
       { to: "/dashboard/progreso", label: "Mi progreso", icon: Sparkles },
+      { to: "/dashboard/retos", label: "Retos y evaluaciones", icon: Target },
       { to: "/dashboard/clasificacion", label: "Clasificación", icon: Medal },
       { to: "/dashboard/poomsae", label: "Poomsae", icon: Footprints },
       { to: "/dashboard/mis-diplomas", label: "Mis diplomas", icon: Award },
@@ -68,6 +69,7 @@ const progressGroups: Record<RoleName, NavGroup> = {
     heading: "Progreso",
     items: [
       { to: "/dashboard/progreso", label: "Progreso de mis hijos", icon: Sparkles },
+      { to: "/dashboard/retos", label: "Retos y evaluaciones", icon: Target },
       { to: "/dashboard/clasificacion", label: "Clasificación", icon: Medal },
       { to: "/dashboard/poomsae", label: "Poomsae", icon: Footprints },
       { to: "/dashboard/mis-diplomas", label: "Diplomas de mis hijos", icon: Award },

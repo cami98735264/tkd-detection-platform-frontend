@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarPlus, Medal, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { CalendarPlus, Pencil, Plus, Target, Trash2 } from "lucide-react";
 
 import DataTable, { type Column, type RowAction } from "@/components/common/DataTable";
-import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useApiErrorHandler } from "@/feedback/useApiErrorHandler";
 import { useFeedback } from "@/feedback/useFeedback";
+import { formatDateOnly } from "@/lib/dateOnly";
 
 import { gamificationApi } from "../api/gamificationApi";
-import ChallengeFormModal from "../components/ChallengeFormModal";
 import { categoryLabel, DEFAULT_CATEGORIES, METRIC_LABEL } from "../lib/levels";
 import type { CategoryOption, Challenge } from "../types";
+import ChallengeFormModal from "./ChallengeFormModal";
 
 /** Maestro: CRUD of challenges + weekly generation. */
-export default function ChallengesAdminPage() {
+export default function ChallengesPanel() {
   const { handleError } = useApiErrorHandler();
   const { showToast, confirm } = useFeedback();
   const [rows, setRows] = useState<Challenge[]>([]);
@@ -97,7 +96,7 @@ export default function ChallengesAdminPage() {
       key: "dates",
       header: "Vigencia",
       hideOnMobile: true,
-      render: (r) => `${r.start_date} → ${r.end_date}`,
+      render: (r) => `${formatDateOnly(r.start_date)} a ${formatDateOnly(r.end_date)}`,
     },
     {
       key: "category",
@@ -133,35 +132,22 @@ export default function ChallengesAdminPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Gamificación"
-        title="Retos"
-        description="Crea retos semanales o de patadas para motivar a los deportistas."
-        actions={
-          <>
-            <Button asChild variant="outline">
-              <Link to="/dashboard/clasificacion">
-                <Medal className="h-4 w-4" />
-                Clasificaciones
-              </Link>
-            </Button>
-            <Button variant="tonal" onClick={() => void generate()} disabled={generating}>
-              <CalendarPlus className="h-4 w-4" />
-              Generar retos semanales
-            </Button>
-            <Button
-              onClick={() => {
-                setEditing(null);
-                setModalOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              Nuevo reto
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2 sm:justify-end">
+        <Button variant="tonal" onClick={() => void generate()} disabled={generating}>
+          <CalendarPlus className="h-4 w-4" />
+          Generar retos semanales
+        </Button>
+        <Button
+          onClick={() => {
+            setEditing(null);
+            setModalOpen(true);
+          }}
+        >
+          <Plus className="h-4 w-4" />
+          Nuevo reto
+        </Button>
+      </div>
       <DataTable
         columns={columns}
         data={rows}
