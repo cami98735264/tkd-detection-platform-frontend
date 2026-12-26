@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Award, Download, FileText, Lock, Plus } from "lucide-react";
+import { Award, Download, FileClock, FileText, Lock } from "lucide-react";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageHeader } from "@/components/common/PageHeader";
+import Pagination from "@/components/common/Pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,11 +11,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AthletePicker } from "@/features/athletes/components/AthletePicker";
 import { useAuthStore } from "@/features/auth/store/authStore";
 import { useApiErrorHandler } from "@/feedback/useApiErrorHandler";
+import { formatDateOnly } from "@/lib/dateOnly";
 import { downloadFile } from "@/lib/download";
 
 import { promotionsApi } from "../api/promotionsApi";
 import PromotionFormModal from "../components/PromotionFormModal";
+import { ReviewStatusBadge } from "../components/ReviewStatusBadge";
 import { ScanUploadButton } from "../components/ScanUploadButton";
+import { YearFilter } from "../components/YearFilter";
 import { useBelts } from "../hooks/useBelts";
 import type { BeltPromotion, MyDiplomaPermission } from "../types";
 
@@ -26,6 +30,10 @@ export default function MyDiplomasPage() {
   const belts = useBelts();
 
   const [athleteId, setAthleteId] = useState<number | null>(null);
+  const [year, setYear] = useState<number | null>(null);
+  const [saves, setSaves] = useState(0);
+  const [page, setPage] = useState(1);
+  const [count, setCount] = useState(0);
   const [promotions, setPromotions] = useState<BeltPromotion[]>([]);
   const [perms, setPerms] = useState<MyDiplomaPermission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,11 +54,14 @@ export default function MyDiplomasPage() {
     }
     setLoading(true);
     promotionsApi
-      .listPromotions({ athleteId: isParent ? athleteId : undefined })
-      .then((res) => setPromotions(res?.results ?? []))
+      .listPromotions({ athleteId: isParent ? athleteId : undefined, year, page })
+      .then((res) => {
+        setPromotions(res?.results ?? []);
+        setCount(res?.count ?? 0);
+      })
       .catch(handleError)
       .finally(() => setLoading(false));
-  }, [isParent, athleteId, handleError]);
+  }, [isParent, athleteId, year, page, handleError]);
 
   useEffect(() => {
     load();
@@ -62,6 +73,7 @@ export default function MyDiplomasPage() {
     return perms[0] ?? null;
   }, [perms, isParent, athleteId]);
   const canRegister = !!permission?.can_register;
+  const canDownload = !!permission?.can_download_generated;
   const registerOptions = useMemo(
     () => perms.filter((p) => p.can_register).map((p) => ({ id: p.athlete, name: p.athlete_name })),
     [perms],
@@ -82,14 +94,35 @@ export default function MyDiplomasPage() {
         actions={
           canRegister ? (
             <Button onClick={() => setModalOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Registrar diploma
+              <FileClock className="h-4 w-4" />
+              Cargar diploma anterior
             </Button>
           ) : undefined
         }
       />
 
-      {isParent && <AthletePicker className="sm:w-80" value={athleteId} onChange={setAthleteId} />}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        {isParent && (
+          <AthletePicker
+            className="sm:w-80"
+            value={athleteId}
+            onChange={(v) => {
+              setAthleteId(v);
+              setPage(1);
+            }}
+          />
+        )}
+        <YearFilter
+          className="sm:w-36"
+          athleteId={isParent ? athleteId : undefined}
+          value={year}
+          reloadKey={saves}
+          onChange={(v) => {
+            setYear(v);
+            setPage(1);
+          }}
+        />
+      </div>
 
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -100,8 +133,14 @@ export default function MyDiplomasPage() {
         <Card>
           <EmptyState
             icon={Award}
-            title="Sin ascensos registrados"
-            description="Cuando el maestro registre un ascenso de cinturón aparecerá aquí con su diploma."
+            title={year ? `Sin diplomas de ${year}` : "Sin diplomas para mostrar"}
+            description={
+              year
+                ? "Prueba con otro año."
+                : permission
+                  ? "Cuando se registre un ascenso de cinturón aparecerá aquí con su diploma."
+                  : "Para ver los diplomas necesitas la autorización del maestro. Pídesela en el club."
+            }
           />
         </Card>
       ) : (
@@ -116,7 +155,7 @@ export default function MyDiplomasPage() {
                     </p>
                     <p className="font-display text-xl font-semibold text-text">{p.to_belt_name}</p>
                     <p className="text-sm text-muted">
-                      {p.promotion_date} ·{" "}
+                      {formatDateOnly(p.promotion_date)} ·{" "}
                       <span className="font-mono text-xs">{p.diploma_number}</span>
                     </p>
                     {isParent && <p className="text-xs text-faint">{p.athlete_name}</p>}
@@ -126,15 +165,18 @@ export default function MyDiplomasPage() {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {p.diploma_authorized ? (
-                    <Badge variant="success">Diploma autorizado</Badge>
-                  ) : (
-                    <Badge variant="warning">Pendiente de autorización</Badge>
+                  <ReviewStatusBadge status={p.review_status} />
+                  {p.is_historical && (
+                    <Badge variant="outline">Diploma anterior · {p.promotion_year}</Badge>
                   )}
-                  {p.has_file && <Badge variant="outline">Escaneo cargado</Badge>}
                 </div>
+                {p.review_status === "rejected" && p.review_reason && (
+                  <p className="rounded-md bg-error/10 p-3 text-sm text-text">
+                    <span className="font-medium">Motivo:</span> {p.review_reason}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
-                  {p.can_download_diploma && p.diploma_url ? (
+                  {p.can_download_diploma && p.diploma_url && (
                     <Button
                       size="sm"
                       onClick={() =>
@@ -144,25 +186,26 @@ export default function MyDiplomasPage() {
                       <Download className="h-4 w-4" />
                       Descargar diploma
                     </Button>
-                  ) : (
+                  )}
+                  {!canDownload && (p.has_file || p.diploma_authorized) && (
                     <p className="flex items-center gap-1.5 text-xs text-muted">
                       <Lock className="h-3.5 w-3.5" />
                       La descarga del diploma requiere autorización del maestro.
                     </p>
                   )}
-                  {p.has_file && (
+                  {p.can_download_file && (
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() =>
                         void download(
                           promotionsApi.scanUrl(p),
-                          p.diploma_original_filename || `${p.diploma_number}-escaneo`,
+                          p.diploma_original_filename || `${p.diploma_number}-archivo`,
                         )
                       }
                     >
                       <FileText className="h-4 w-4" />
-                      Ver escaneo
+                      Descargar archivo
                     </Button>
                   )}
                   {p.can_edit && <ScanUploadButton promotion={p} onUploaded={replace} />}
@@ -173,14 +216,20 @@ export default function MyDiplomasPage() {
         </div>
       )}
 
+      <Pagination count={count} page={page} onPageChange={setPage} />
+
       {canRegister && (
         <PromotionFormModal
+          historical
           open={modalOpen}
           onOpenChange={setModalOpen}
           belts={belts}
           athleteOptions={registerOptions}
           defaultAthleteId={permission?.athlete ?? null}
-          onSaved={() => load()}
+          onSaved={() => {
+            setSaves((n) => n + 1);
+            load();
+          }}
         />
       )}
     </div>

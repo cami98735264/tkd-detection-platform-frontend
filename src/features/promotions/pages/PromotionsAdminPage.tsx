@@ -18,7 +18,7 @@ export default function PromotionsAdminPage() {
       <PageHeader
         eyebrow="Evaluación"
         title="Ascensos de cinturón"
-        description="Exámenes de ascenso con criterios técnicos y requisitos administrativos, registro de ascensos y diplomas, y permisos de descarga."
+        description="Exámenes de ascenso con criterios técnicos y requisitos administrativos, revisión de diplomas y permisos para verlos, cargarlos y descargarlos."
       />
       <Tabs defaultValue="exams">
         <TabsList className="flex-wrap">

@@ -78,6 +78,20 @@ describe("promotionsApi", () => {
     expect(promotionsApi.scanUrl({ id: 5, file_url: "/x/" })).toBe("/x/");
   });
 
+  it("filters by year and review status, and sends the review decision", async () => {
+    await promotionsApi.listPromotions({ athleteId: 3, year: 2024, reviewStatus: "pending" });
+    expect(h.get).toHaveBeenCalledWith(
+      "/belt-promotions/?athlete_id=3&year=2024&review_status=pending",
+    );
+    h.get.mockResolvedValueOnce([2026, 2024]);
+    expect(await promotionsApi.promotionYears(3)).toEqual([2026, 2024]);
+    await promotionsApi.review(4, "reject", "No se lee");
+    expect(h.post).toHaveBeenCalledWith("/belt-promotions/4/review/", {
+      decision: "reject",
+      reason: "No se lee",
+    });
+  });
+
   it("sorts belts by grade", async () => {
     h.get.mockResolvedValueOnce({
       results: [

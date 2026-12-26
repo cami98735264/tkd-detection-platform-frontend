@@ -30,7 +30,7 @@ export function ScanUploadButton({ promotion, onUploaded, size = "sm" }: Props) 
     setBusy(true);
     try {
       const updated = await promotionsApi.uploadScan(promotion.id, file);
-      showToast({ title: "Diploma escaneado cargado", variant: "success" });
+      showToast({ title: "Archivo cargado", variant: "success" });
       onUploaded(updated);
     } catch (err) {
       handleError(err);
@@ -47,7 +47,7 @@ export function ScanUploadButton({ promotion, onUploaded, size = "sm" }: Props) 
         type="file"
         accept=".pdf,.jpg,.jpeg,.png"
         className="hidden"
-        aria-label={`Subir escaneo del diploma ${promotion.diploma_number}`}
+        aria-label={`Subir archivo del diploma ${promotion.diploma_number}`}
         onChange={(e) => void onFile(e.target.files?.[0])}
       />
       <Button
@@ -57,7 +57,7 @@ export function ScanUploadButton({ promotion, onUploaded, size = "sm" }: Props) 
         onClick={() => inputRef.current?.click()}
       >
         <Upload className="h-4 w-4" />
-        {busy ? "Subiendo…" : promotion.has_file ? "Reemplazar escaneo" : "Subir escaneo"}
+        {busy ? "Subiendo…" : promotion.has_file ? "Reemplazar archivo" : "Subir archivo"}
       </Button>
     </>
   );

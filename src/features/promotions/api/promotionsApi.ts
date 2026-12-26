@@ -14,6 +14,7 @@ import type {
   MyDiplomaPermission,
   PromotionExam,
   PromotionExamPayload,
+  ReviewStatus,
 } from "../types";
 
 const MULTIPART = { headers: { "Content-Type": "multipart/form-data" } };
@@ -26,6 +27,7 @@ export function promotionFormData(data: BeltPromotionPayload): FormData {
   fd.append("to_belt", String(data.to_belt));
   fd.append("promotion_date", data.promotion_date);
   if (data.notes) fd.append("notes", data.notes);
+  if (data.is_historical) fd.append("is_historical", "true");
   if (data.diploma_file) fd.append("diploma_file", data.diploma_file);
   return fd;
 }
@@ -57,10 +59,31 @@ export const promotionsApi = {
   finalizeExam: (id: number) => http.post<FinalizeResponse>(`/promotion-exams/${id}/finalize/`, {}),
 
   // ---- Promotions / diplomas ----
-  listPromotions: (params: { athleteId?: number | null; page?: number } = {}) =>
+  listPromotions: (
+    params: {
+      athleteId?: number | null;
+      year?: number | null;
+      reviewStatus?: ReviewStatus | "";
+      page?: number;
+    } = {},
+  ) =>
     http.get<PaginatedResponse<BeltPromotion>>(
-      `/belt-promotions/${toQuery({ athlete_id: params.athleteId, page: params.page })}`,
+      `/belt-promotions/${toQuery({
+        athlete_id: params.athleteId,
+        year: params.year,
+        review_status: params.reviewStatus,
+        page: params.page,
+      })}`,
     ),
+
+  /** Years with visible promotions, newest first. */
+  promotionYears: (athleteId?: number | null) =>
+    http
+      .get<unknown>(`/belt-promotions/years/${toQuery({ athlete_id: athleteId })}`)
+      .then((d) => asList<number>(d)),
+
+  review: (id: number, decision: "approve" | "reject", reason = "") =>
+    http.post<BeltPromotion>(`/belt-promotions/${id}/review/`, { decision, reason }),
 
   createPromotion: (data: BeltPromotionPayload) =>
     data.diploma_file
@@ -71,6 +94,7 @@ export const promotionsApi = {
           to_belt: data.to_belt,
           promotion_date: data.promotion_date,
           notes: data.notes ?? "",
+          ...(data.is_historical ? { is_historical: true } : {}),
         }),
 
   updatePromotion: (id: number, data: Partial<Omit<BeltPromotionPayload, "diploma_file">>) =>
@@ -104,7 +128,7 @@ export const promotionsApi = {
 
   updatePermission: (
     id: number,
-    data: Partial<Pick<DiplomaPermission, "can_register" | "can_download_generated">>,
+    data: Partial<Pick<DiplomaPermission, "can_view" | "can_register" | "can_download_generated">>,
   ) => http.patch<DiplomaPermission>(`/diploma-permissions/${id}/`, data),
 
   revokePermission: (id: number) => http.delete(`/diploma-permissions/${id}/`),

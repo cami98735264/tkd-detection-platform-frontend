@@ -57,6 +57,8 @@ export interface PromotionExamPayload {
   notes?: string;
 }
 
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
 export interface BeltPromotion {
   id: number;
   athlete: number;
@@ -78,9 +80,18 @@ export interface BeltPromotion {
   /** null when THIS user may not download the generated diploma. */
   diploma_url: string | null;
   can_download_diploma: boolean;
+  /** The uploaded file needs the same download permission as the generated one. */
+  can_download_file: boolean;
   can_edit: boolean;
   registered_by?: number | null;
   registered_by_name?: string | null;
+  /** Uploaded as a past diploma ("Diploma anterior"). */
+  is_historical: boolean;
+  promotion_year: number;
+  review_status: ReviewStatus;
+  review_reason: string;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
   notes: string;
   created_at?: string;
   updated_at?: string;
@@ -92,6 +103,8 @@ export interface BeltPromotionPayload {
   to_belt: number;
   promotion_date: string;
   notes?: string;
+  /** Administrators only; the API always marks other users' uploads. */
+  is_historical?: boolean;
   diploma_file?: File | null;
 }
 
@@ -107,6 +120,7 @@ export interface DiplomaPermission {
   user: number;
   user_name?: string;
   user_email?: string;
+  can_view: boolean;
   can_register: boolean;
   can_download_generated: boolean;
   granted_by?: number | null;
@@ -117,6 +131,7 @@ export interface DiplomaPermission {
 export interface DiplomaPermissionPayload {
   athlete: number;
   user: number;
+  can_view: boolean;
   can_register: boolean;
   can_download_generated: boolean;
 }
@@ -125,6 +140,7 @@ export interface DiplomaPermissionPayload {
 export interface MyDiplomaPermission {
   athlete: number;
   athlete_name: string;
+  can_view: boolean;
   can_register: boolean;
   can_download_generated: boolean;
 }

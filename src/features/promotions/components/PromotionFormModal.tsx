@@ -25,19 +25,22 @@ interface Props {
    */
   athleteOptions?: { id: number; name: string }[];
   defaultAthleteId?: number | null;
+  /** "Cargar diploma anterior": the file is required and the date starts empty. */
+  historical?: boolean;
   onSaved: (promotion: BeltPromotion) => void;
 }
 
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** Manual registration of an external/historic belt promotion + diploma scan. */
+/** Registers a promotion made by the maestro, or a diploma from a previous year. */
 export default function PromotionFormModal({
   open,
   onOpenChange,
   belts,
   athleteOptions,
   defaultAthleteId,
+  historical = false,
   onSaved,
 }: Props) {
   const { handleError } = useApiErrorHandler();
@@ -49,21 +52,26 @@ export default function PromotionFormModal({
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const needsReview = athleteOptions !== undefined;
 
   useEffect(() => {
     if (!open) return;
     setAthleteId(defaultAthleteId ?? athleteOptions?.[0]?.id ?? null);
     setFromBelt(null);
     setToBelt(null);
-    setDate(toDateOnly(new Date()));
+    setDate(historical ? "" : toDateOnly(new Date()));
     setNotes("");
     setFile(null);
-  }, [open, defaultAthleteId, athleteOptions]);
+  }, [open, defaultAthleteId, athleteOptions, historical]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!athleteId || !toBelt || !date) {
       showToast({ title: "Completa deportista, cinturón y fecha", variant: "warning" });
+      return;
+    }
+    if (historical && !file) {
+      showToast({ title: "Adjunta el archivo del diploma", variant: "warning" });
       return;
     }
     if (file && file.size > MAX_BYTES) {
@@ -78,9 +86,14 @@ export default function PromotionFormModal({
         to_belt: toBelt,
         promotion_date: date,
         notes,
+        is_historical: historical && !needsReview,
         diploma_file: file,
       });
-      showToast({ title: "Ascenso registrado", variant: "success" });
+      showToast({
+        title: historical ? "Diploma cargado" : "Ascenso registrado",
+        description: needsReview ? "El maestro lo revisará y te avisaremos." : undefined,
+        variant: "success",
+      });
       onSaved(saved);
       onOpenChange(false);
     } catch (err) {
@@ -94,8 +107,12 @@ export default function PromotionFormModal({
     <FormModal
       open={open}
       onOpenChange={onOpenChange}
-      title="Registrar ascenso y diploma"
-      description="Registra un ascenso de cinturón (por ejemplo, un diploma anterior) y adjunta el escaneo del diploma."
+      title={historical ? "Cargar diploma anterior" : "Registrar ascenso y diploma"}
+      description={
+        historical
+          ? "Sube un diploma de años pasados con la fecha en que se obtuvo. No cambia el cinturón actual."
+          : "Registra un ascenso de cinturón y, si lo tienes, adjunta el diploma."
+      }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {athleteOptions ? (
@@ -145,16 +162,18 @@ export default function PromotionFormModal({
             id="promo-date"
             type="date"
             value={date}
+            max={historical ? toDateOnly(new Date()) : undefined}
             onChange={(e) => setDate(e.target.value)}
             required
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="promo-file">Diploma escaneado (PDF/JPG/PNG, máx. 5 MB)</Label>
+          <Label htmlFor="promo-file">Archivo del diploma (PDF, JPG o PNG; máximo 5 MB)</Label>
           <Input
             id="promo-file"
             type="file"
             accept={ACCEPT}
+            required={historical}
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </div>
@@ -167,7 +186,7 @@ export default function PromotionFormModal({
             Cancelar
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Guardando…" : "Registrar"}
+            {saving ? "Guardando…" : historical ? "Cargar diploma" : "Registrar"}
           </Button>
         </div>
       </form>

@@ -23,8 +23,8 @@ interface Candidate {
 }
 
 /**
- * Maestro grants the athlete himself or a linked parent the right to register
- * promotions / upload scans and to download the auto-generated diplomas.
+ * Maestro grants the athlete himself or a linked parent three rights: view the
+ * records, upload past diplomas and download the files.
  */
 export default function PermissionsPanel() {
   const { handleError } = useApiErrorHandler();
@@ -33,8 +33,8 @@ export default function PermissionsPanel() {
   const [perms, setPerms] = useState<DiplomaPermission[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [newUser, setNewUser] = useState<number | null>(null);
-  const [canRegister, setCanRegister] = useState(true);
-  const [canDownload, setCanDownload] = useState(true);
+  const [canRegister, setCanRegister] = useState(false);
+  const [canDownload, setCanDownload] = useState(false);
 
   const load = useCallback(() => {
     if (!athleteId) {
@@ -91,6 +91,7 @@ export default function PermissionsPanel() {
       await promotionsApi.createPermission({
         athlete: athleteId,
         user: newUser,
+        can_view: true,
         can_register: canRegister,
         can_download_generated: canDownload,
       });
@@ -103,7 +104,7 @@ export default function PermissionsPanel() {
 
   const patch = async (
     p: DiplomaPermission,
-    data: Partial<Pick<DiplomaPermission, "can_register" | "can_download_generated">>,
+    data: Partial<Pick<DiplomaPermission, "can_view" | "can_register" | "can_download_generated">>,
   ) => {
     try {
       const updated = await promotionsApi.updatePermission(p.id, data);
@@ -136,7 +137,7 @@ export default function PermissionsPanel() {
           <EmptyState
             icon={KeyRound}
             title="Selecciona un deportista"
-            description="Elige un deportista para ver y gestionar quién puede registrar o descargar sus diplomas."
+            description="Elige un deportista para ver y gestionar quién puede ver, cargar o descargar sus diplomas."
           />
         </Card>
       ) : (
@@ -166,11 +167,21 @@ export default function PermissionsPanel() {
                       <div className="flex flex-wrap items-center gap-4 text-sm">
                         <label className="flex items-center gap-2">
                           <Switch
+                            checked={p.can_view}
+                            // Uploading or downloading always includes viewing.
+                            disabled={p.can_register || p.can_download_generated}
+                            onCheckedChange={(v) => void patch(p, { can_view: v })}
+                            aria-label="Puede ver"
+                          />
+                          Ver
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <Switch
                             checked={p.can_register}
                             onCheckedChange={(v) => void patch(p, { can_register: v })}
-                            aria-label="Puede registrar"
+                            aria-label="Puede cargar"
                           />
-                          Registrar
+                          Cargar
                         </label>
                         <label className="flex items-center gap-2">
                           <Switch
@@ -178,7 +189,7 @@ export default function PermissionsPanel() {
                             onCheckedChange={(v) => void patch(p, { can_download_generated: v })}
                             aria-label="Puede descargar"
                           />
-                          Descargar generados
+                          Descargar
                         </label>
                         <Button size="sm" variant="ghost" onClick={() => void revoke(p)}>
                           <Trash2 className="h-4 w-4" />
@@ -217,20 +228,23 @@ export default function PermissionsPanel() {
                       ))}
                     </NativeSelect>
                   </div>
+                  <p className="text-sm text-muted">
+                    El permiso siempre incluye ver los registros. Marca qué más puede hacer:
+                  </p>
                   <div className="flex flex-wrap gap-4 text-sm">
                     <label className="flex items-center gap-2">
                       <Checkbox
                         checked={canRegister}
                         onCheckedChange={(v) => setCanRegister(v === true)}
                       />
-                      Registrar ascensos y subir diplomas
+                      Cargar diplomas anteriores
                     </label>
                     <label className="flex items-center gap-2">
                       <Checkbox
                         checked={canDownload}
                         onCheckedChange={(v) => setCanDownload(v === true)}
                       />
-                      Descargar diplomas generados
+                      Descargar los archivos
                     </label>
                   </div>
                   <Button onClick={() => void grant()} disabled={!newUser}>
