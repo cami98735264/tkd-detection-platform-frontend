@@ -21,7 +21,7 @@ export default function PromotionsAdminPage() {
         description="Exámenes de ascenso con criterios técnicos y requisitos administrativos, revisión de diplomas y permisos para verlos, cargarlos y descargarlos."
       />
       <Tabs defaultValue="exams">
-        <TabsList className="flex-wrap">
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="exams">Exámenes</TabsTrigger>
           <TabsTrigger value="promotions">Ascensos y diplomas</TabsTrigger>
           <TabsTrigger value="permissions">Permisos de diplomas</TabsTrigger>

@@ -62,7 +62,8 @@ export function EventResponses({ event, isParent, onChange }: Props) {
                 Asistiré
               </Button>
               <Button
-                variant={row.answer === "no" ? "secondary" : "outline"}
+                variant="outline"
+                className={row.answer === "no" ? "bg-text text-bg hover:bg-text/90" : undefined}
                 aria-pressed={row.answer === "no"}
                 disabled={saving === row.athlete}
                 onClick={() => void respond(row, "no")}

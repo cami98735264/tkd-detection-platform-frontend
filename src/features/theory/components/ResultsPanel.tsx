@@ -73,7 +73,7 @@ export default function ResultsPanel({ belts, athleteId }: Props) {
 
   const date = (r: TheoryResult) => new Date(r.finished_at).toLocaleDateString("es-CO");
   const outcome = (r: TheoryResult) => (
-    <Badge variant={r.passed ? "success" : "outline-muted"}>
+    <Badge variant={r.passed ? "success" : "outline-muted"} className="whitespace-nowrap">
       {r.passed ? "Aprobó" : "No aprobó"}
     </Badge>
   );

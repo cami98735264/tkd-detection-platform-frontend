@@ -12,10 +12,12 @@ interface Props {
   promotion: BeltPromotion;
   onUploaded: (p: BeltPromotion) => void;
   size?: "sm" | "default";
+  /** Shorter label for the maestro's table. */
+  compact?: boolean;
 }
 
 /** Hidden file input + button: uploads a diploma scan for one promotion. */
-export function ScanUploadButton({ promotion, onUploaded, size = "sm" }: Props) {
+export function ScanUploadButton({ promotion, onUploaded, size = "sm", compact = false }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const { handleError } = useApiErrorHandler();
@@ -57,7 +59,15 @@ export function ScanUploadButton({ promotion, onUploaded, size = "sm" }: Props) 
         onClick={() => inputRef.current?.click()}
       >
         <Upload className="h-4 w-4" />
-        {busy ? "Subiendo…" : promotion.has_file ? "Reemplazar archivo" : "Subir archivo"}
+        {busy
+          ? "Subiendo…"
+          : promotion.has_file
+            ? compact
+              ? "Reemplazar"
+              : "Reemplazar archivo"
+            : compact
+              ? "Subir"
+              : "Subir archivo"}
       </Button>
     </>
   );

@@ -114,66 +114,61 @@ export default function PromotionsPanel({ belts, reloadKey }: Props) {
     }
   };
 
+  const beltText = (r: BeltPromotion) =>
+    r.from_belt_name ? `${r.from_belt_name} → ${r.to_belt_name}` : r.to_belt_name;
+
+  const origin = (r: BeltPromotion) => {
+    if (r.exam) return <ExamResultBadge result={r.exam_result ?? "approved"} />;
+    if (r.is_historical) return <Badge variant="outline">Diploma anterior</Badge>;
+    return <Badge variant="outline-muted">Manual</Badge>;
+  };
+
+  const generateSwitch = (r: BeltPromotion) => (
+    <Switch
+      checked={r.diploma_authorized}
+      disabled={r.review_status !== "approved"}
+      onCheckedChange={(v) => void toggleAuthorized(r, v)}
+      aria-label={`Autorizar diploma ${r.diploma_number}`}
+    />
+  );
+
+  // Few columns: the review buttons must stay on screen without scrolling.
   const columns: Column<BeltPromotion>[] = [
     {
       key: "athlete_name",
       header: "Deportista",
-      render: (r) => <span className="font-medium text-text">{r.athlete_name}</span>,
-    },
-    {
-      key: "belts",
-      header: "Ascenso",
       render: (r) => (
-        <span className="text-sm">
-          {r.from_belt_name ?? "—"} → <span className="font-medium">{r.to_belt_name}</span>
-        </span>
+        <div>
+          <p className="font-medium text-text">{r.athlete_name}</p>
+          <p className="text-sm text-muted">{beltText(r)}</p>
+        </div>
       ),
     },
     {
       key: "promotion_date",
-      header: "Fecha",
-      render: (r) => formatDateOnly(r.promotion_date),
-    },
-    {
-      key: "diploma_number",
-      header: "Diploma",
-      hideOnMobile: true,
-      render: (r) => <span className="font-mono text-xs">{r.diploma_number}</span>,
-    },
-    {
-      key: "origin",
-      header: "Origen",
-      hideOnMobile: true,
-      render: (r) =>
-        r.exam ? (
-          <ExamResultBadge result={r.exam_result ?? "approved"} />
-        ) : r.is_historical ? (
-          <Badge variant="outline">Diploma anterior</Badge>
-        ) : (
-          <Badge variant="outline-muted">Manual</Badge>
-        ),
+      header: "Ascenso",
+      render: (r) => (
+        <div>
+          <p>{formatDateOnly(r.promotion_date)}</p>
+          <p className="whitespace-nowrap font-mono text-xs text-muted">{r.diploma_number}</p>
+        </div>
+      ),
     },
     {
       key: "review_status",
       header: "Revisión",
-      render: (r) => <ReviewStatusBadge status={r.review_status} />,
-    },
-    {
-      key: "authorized",
-      header: "Generar diploma",
       render: (r) => (
-        <Switch
-          checked={r.diploma_authorized}
-          disabled={r.review_status !== "approved"}
-          onCheckedChange={(v) => void toggleAuthorized(r, v)}
-          aria-label={`Autorizar diploma ${r.diploma_number}`}
-        />
+        <div className="flex flex-col items-start gap-1">
+          <ReviewStatusBadge status={r.review_status} />
+          {origin(r)}
+        </div>
       ),
     },
+    { key: "authorized", header: "Generar diploma", render: generateSwitch },
     {
       key: "scan",
       header: "Archivo",
-      render: (r) => <ScanUploadButton promotion={r} onUploaded={replace} />,
+      render: (r) => <ScanUploadButton promotion={r} onUploaded={replace} compact />,
     },
   ];
 
@@ -273,8 +268,8 @@ export default function PromotionsPanel({ belts, reloadKey }: Props) {
           </Button>
         </div>
       </div>
-      <p className="flex items-center gap-2 text-xs text-muted">
-        <Download className="h-3.5 w-3.5" />
+      <p className="flex items-start gap-2 text-xs text-muted">
+        <Download className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         «Generar diploma» habilita el PDF del club. Requiere un examen aprobado o un diploma ya
         aprobado en la revisión.
       </p>
@@ -284,6 +279,29 @@ export default function PromotionsPanel({ belts, reloadKey }: Props) {
         loading={loading}
         rowKey={(r) => r.id}
         rowActions={actions}
+        mobileCard={(r) => (
+          <div className="space-y-3">
+            <div>
+              <p className="font-medium text-text">{r.athlete_name}</p>
+              <p className="text-sm text-text">{beltText(r)}</p>
+              <p className="text-xs text-muted">
+                {formatDateOnly(r.promotion_date)},{" "}
+                <span className="font-mono">{r.diploma_number}</span>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <ReviewStatusBadge status={r.review_status} />
+              {origin(r)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm text-text">
+                {generateSwitch(r)}
+                Generar diploma
+              </div>
+              <ScanUploadButton promotion={r} onUploaded={replace} compact />
+            </div>
+          </div>
+        )}
         empty={{
           icon: Award,
           title: "Sin ascensos registrados",
