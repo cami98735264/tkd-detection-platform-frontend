@@ -16,6 +16,8 @@ describe("resolveNotificationLink (contract §6)", () => {
     );
     expect(resolveNotificationLink("report", "administrator")).toBe("/dashboard/reportes");
     expect(resolveNotificationLink("enrollment", "parent")).toBe("/dashboard/inscripcion");
+    expect(resolveNotificationLink("event", "parent")).toBe("/dashboard/eventos");
+    expect(resolveNotificationLink("belt_promotion", "parent")).toBe("/dashboard/mis-diplomas");
   });
 
   it("returns null for unknown resources (no navigation)", () => {

@@ -253,7 +253,7 @@ export default function Home() {
         { label: "Reportes", icon: BarChart3, to: "/dashboard/reportes" },
         { label: "Usuarios", icon: Settings, to: "/dashboard/usuarios" },
         { label: "Programas", icon: BookOpen, to: "/dashboard/programas" },
-        { label: "Reuniones", icon: Calendar, to: "/dashboard/reuniones" },
+        { label: "Eventos", icon: Calendar, to: "/dashboard/eventos" },
         { label: "Inventario", icon: Package, to: "/dashboard/inventario" },
       ]
     : isSportsman
@@ -271,9 +271,9 @@ export default function Home() {
             description: "Próximas sesiones",
           },
           {
-            label: "Reuniones",
+            label: "Eventos",
             icon: Calendar,
-            to: "/dashboard/reuniones",
+            to: "/dashboard/eventos",
             description: "Confirmar asistencia",
           },
           {
@@ -285,7 +285,7 @@ export default function Home() {
         ]
       : isParent
         ? [
-            { label: "Reuniones", icon: Calendar, to: "/dashboard/reuniones" },
+            { label: "Eventos", icon: Calendar, to: "/dashboard/eventos" },
             { label: "Asistencia", icon: ClipboardCheck, to: "/dashboard/asistencia" },
             {
               label: "Evaluación técnica",

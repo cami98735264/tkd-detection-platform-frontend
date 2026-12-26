@@ -79,6 +79,12 @@ describe("dashboard route table", () => {
     }
   });
 
+  it("opens events to every role and keeps the old meetings address", () => {
+    for (const path of ["eventos", "reuniones"]) {
+      expect(rolesOf(byPath.get(path)!.guard), path).toHaveLength(3);
+    }
+  });
+
   it("only links each role to routes that role may open", () => {
     for (const role of Object.keys(navConfig) as RoleName[]) {
       for (const group of navConfig[role]) {

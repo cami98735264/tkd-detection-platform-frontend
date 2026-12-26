@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Navigate } from "react-router-dom";
 
 import { lazyPage } from "./lazyPage";
 
@@ -39,7 +40,7 @@ const KickHistoryPage = lazyPage(() => import("@/features/kick-history/pages/Kic
 const ParentKickHistoryPage = lazyPage(
   () => import("@/features/kick-history/pages/ParentKickHistoryPage"),
 );
-const MeetingsPage = lazyPage(() => import("@/features/meetings/pages/MeetingsPage"));
+const EventsPage = lazyPage(() => import("@/features/events/pages/EventsPage"));
 const ParentAthletesPage = lazyPage(() => import("@/features/parent/pages/ParentAthletesPage"));
 const EditionsPage = lazyPage(() => import("@/features/programs/pages/EditionsPage"));
 const MyProgramsPage = lazyPage(() => import("@/features/programs/pages/MyProgramsPage"));
@@ -110,7 +111,13 @@ export const dashboardRoutes: DashboardRoute[] = [
   },
   { path: "inscripcion", element: <EnrollmentsPage />, guard: { module: "enrollments" } },
   { path: "entrenamientos", element: <TrainingsPage />, guard: { module: "trainings" } },
-  { path: "reuniones", element: <MeetingsPage />, guard: { module: "meetings" } },
+  { path: "eventos", element: <EventsPage />, guard: { module: "events" } },
+  // Old address of the events page (bookmarks, past notifications).
+  {
+    path: "reuniones",
+    element: <Navigate to="/dashboard/eventos" replace />,
+    guard: { module: "events" },
+  },
   { path: "asistencia", element: <AttendancePage />, guard: { module: "attendance" } },
   {
     path: "asistencia/registrar",

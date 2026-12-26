@@ -26,6 +26,10 @@ export function resolveNotificationLink(resource: string, role: Role | undefined
       return "/dashboard/deportista/mis-evaluaciones";
     case "enrollment":
       return "/dashboard/inscripcion";
+    case "event":
+      return "/dashboard/eventos";
+    case "belt_promotion":
+      return role === "administrator" ? "/dashboard/ascensos" : "/dashboard/mis-diplomas";
     case "user":
       // Security bell notifications (contract §6) → profile security section.
       return "/dashboard/profile";

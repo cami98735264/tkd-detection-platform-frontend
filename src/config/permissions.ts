@@ -19,7 +19,7 @@ export type Module =
   | "reports"
   | "competition-categories"
   | "users"
-  | "meetings"
+  | "events"
   | "inventory"
   | "trainings"
   | "profile"
@@ -91,7 +91,7 @@ export const PERMISSIONS: Record<Module, Record<Action, readonly RoleName[]>> = 
     delete: ["administrator"],
     export: ["administrator"],
   },
-  meetings: {
+  events: {
     view: ["sportsman", "parent", "administrator"],
     create: ["administrator"],
     edit: ["administrator"],

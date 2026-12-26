@@ -63,9 +63,8 @@ const SECTIONS: Section[] = [
   },
   {
     icon: Calendar,
-    title: "Reuniones",
-    body: "Programa reuniones con título, descripción, fecha y hora. Los acudientes y deportistas confirman su asistencia desde su panel.",
-    audience: "Administrador",
+    title: "Eventos",
+    body: "Consulta los eventos del club y responde «Asistiré» o «No asistiré» hasta que comiencen. Los acudientes responden por cada hijo. El maestro crea los eventos, los publica y ve quién asistirá.",
   },
   {
     icon: Package,

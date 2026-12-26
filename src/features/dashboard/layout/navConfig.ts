@@ -93,7 +93,7 @@ export const navConfig: Record<RoleName, NavGroup[]> = {
         { to: "/dashboard/inscripcion", label: "Inscripción", icon: ClipboardList },
         { to: "/dashboard/evaluacion", label: "Evaluación", icon: CheckCircle },
         { to: "/dashboard/entrenamientos", label: "Entrenamientos", icon: Dumbbell },
-        { to: "/dashboard/reuniones", label: "Reuniones", icon: Calendar },
+        { to: "/dashboard/eventos", label: "Eventos", icon: Calendar },
       ],
     },
     {
@@ -157,7 +157,7 @@ export const navConfig: Record<RoleName, NavGroup[]> = {
           icon: CheckCircle,
         },
         { to: "/dashboard/asistencia", label: "Mi asistencia", icon: ClipboardCheck },
-        { to: "/dashboard/reuniones", label: "Reuniones", icon: Calendar },
+        { to: "/dashboard/eventos", label: "Eventos", icon: Calendar },
         { to: "/dashboard/evaluacion-tecnica", label: "Evaluación técnica", icon: Camera },
         {
           to: "/dashboard/deportista/historial-patadas",
@@ -188,7 +188,7 @@ export const navConfig: Record<RoleName, NavGroup[]> = {
           icon: CheckCircle,
         },
         { to: "/dashboard/asistencia", label: "Asistencia", icon: ClipboardCheck },
-        { to: "/dashboard/reuniones", label: "Confirmar reuniones", icon: Calendar },
+        { to: "/dashboard/eventos", label: "Eventos", icon: Calendar },
         { to: "/dashboard/evaluacion-tecnica", label: "Evaluación técnica", icon: Camera },
         {
           to: "/dashboard/acudiente/historial-patadas",
